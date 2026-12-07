@@ -86,10 +86,4 @@ Prerequisites: **Node.js 20+** and a **Supabase** project.
    WHERE id = '<user-uuid>';
    ```
 
-## Deploying to Vercel
-
-1. Push the repository to GitHub (`.env.local` is already listed in `.gitignore`).
-2. Import the repository in Vercel with **Root Directory** set to `./` and add the two environment variables (`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
-3. Attach a custom domain under **Settings -> Domains** (optional), then add the production URL and `/auth/callback` to **Supabase Auth -> URL Configuration**.
-
 > **Note:** In Midtrans Sandbox mode, simulate QRIS scans and payments using https://simulator.sandbox.midtrans.com/ (**QRIS** menu). Update the default initial stock (`5` units per variant) via `/admin/products` before opening the store.
