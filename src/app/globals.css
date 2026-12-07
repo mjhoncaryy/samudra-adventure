@@ -1,0 +1,551 @@
+@import "tailwindcss";
+
+/*
+ * Samudra Adventure visual tokens (Dial: ENERGY 2 / RHYTHM 3 / MOTION 2).
+ * R-31 decisions:
+ * - White page ground (#ffffff): keeps the rental shop bright so real field/gear photos supply color.
+ * - Ink (#101c2f): deep ocean-slate near-black harmonizing with the navy logo (> 16:1 contrast on white).
+ * - Ocean blue (#1f5fa6 light) & warm charcoal + golden yellow (#151714 / #f0c378 dark) per user reference.
+ * - Cool mist well (#f4f7fb light) / warm charcoal surface (#1d1f1c & #252723 dark) for quiet card hierarchy.
+ * - Bricolage Grotesque (variable wght + opsz): outdoor-editorial display character that also powers VariableProximity hover motion.
+ * - Plus Jakarta Sans: crisp Indonesian UI/body readability with tabular rupiah numerals.
+ * - Chevron clip-path: angled motif drawn directly from the catalog cover.
+ */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f7fb;
+  --ink: #101c2f;
+  --muted: #4b5a70;
+  --line: #e2e8f0;
+  --line-strong: #64748b;
+  --brand: #1f5fa6;
+  --brand-hover: #174982;
+  --brand-deep: #0f2f57;
+  --brand-tint: #ebf3fc;
+  --on-brand: #ffffff;
+  --ok: #1f6332;
+  --on-ok: #ffffff;
+  --danger: #a8241a;
+  --warn-bg: #fff4d6;
+  --warn-ink: #6a4400;
+  --logo-filter: none;
+  --shadow: 0 18px 42px -18px rgb(16 28 47 / 0.18);
+  --shadow-card-hover: 0 14px 32px -18px rgb(31 95 166 / 0.28);
+  --panel-dark: #0f2f57;
+  --panel-scrim: #0b1526;
+  --panel-scrim-rgb: 11, 21, 38;
+  --panel-kicker: #cde5ff;
+  --panel-sub: #e6eef8;
+  --cta-band-bg: #1f5fa6;
+  --cta-band-border: #1f5fa6;
+  --cta-band-ink: #ffffff;
+  --cta-band-sub: #e3effd;
+  --hero-accent: #7eb9f6;
+  --hero-accent-rgb: 126, 185, 246;
+  --hero-heading-hover: #cde5ff;
+  --btn-cta-band-bg: #ffffff;
+  --btn-cta-band-ink: #0f2f57;
+  --btn-cta-band-hover: #ebf3fc;
+  --chevron: polygon(0 0, 50% 6%, 100% 0, 100% 94%, 50% 100%, 0 94%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151714;
+    --surface: #1d1f1c;
+    --surface-2: #252723;
+    --ink: #f4f2ec;
+    --muted: #a8a79e;
+    --line: #333531;
+    --line-strong: #6d7068;
+    --brand: #f0c378;
+    --brand-hover: #f7d28f;
+    --brand-deep: #212320;
+    --brand-tint: #2d281c;
+    --on-brand: #151714;
+    --ok: #86d196;
+    --on-ok: #151714;
+    --danger: #f59b8a;
+    --warn-bg: #312915;
+    --warn-ink: #f3cf85;
+    --logo-filter: brightness(0) invert(0.95) sepia(0.08);
+    --shadow: 0 22px 48px -18px rgb(0 0 0 / 0.65);
+    --shadow-card-hover: 0 16px 36px -18px rgb(0 0 0 / 0.72);
+    --panel-dark: #212320;
+    --panel-scrim: #121411;
+    --panel-scrim-rgb: 18, 20, 17;
+    --panel-kicker: #f3d492;
+    --panel-sub: #d6d4ca;
+    --cta-band-bg: #212320;
+    --cta-band-border: #383a35;
+    --cta-band-ink: #f4f2ec;
+    --cta-band-sub: #b8b6ac;
+    --hero-accent: #f0c378;
+    --hero-accent-rgb: 240, 195, 120;
+    --hero-heading-hover: #f7d694;
+    --btn-cta-band-bg: #f0c378;
+    --btn-cta-band-ink: #151714;
+    --btn-cta-band-hover: #f7d28f;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #151714;
+  --surface: #1d1f1c;
+  --surface-2: #252723;
+  --ink: #f4f2ec;
+  --muted: #a8a79e;
+  --line: #333531;
+  --line-strong: #6d7068;
+  --brand: #f0c378;
+  --brand-hover: #f7d28f;
+  --brand-deep: #212320;
+  --brand-tint: #2d281c;
+  --on-brand: #151714;
+  --ok: #86d196;
+  --on-ok: #151714;
+  --danger: #f59b8a;
+  --warn-bg: #312915;
+  --warn-ink: #f3cf85;
+  --logo-filter: brightness(0) invert(0.95) sepia(0.08);
+  --shadow: 0 22px 48px -18px rgb(0 0 0 / 0.65);
+  --shadow-card-hover: 0 16px 36px -18px rgb(0 0 0 / 0.72);
+  --panel-dark: #212320;
+  --panel-scrim: #121411;
+  --panel-scrim-rgb: 18, 20, 17;
+  --panel-kicker: #f3d492;
+  --panel-sub: #d6d4ca;
+  --cta-band-bg: #212320;
+  --cta-band-border: #383a35;
+  --cta-band-ink: #f4f2ec;
+  --cta-band-sub: #b8b6ac;
+  --hero-accent: #f0c378;
+  --hero-accent-rgb: 240, 195, 120;
+  --hero-heading-hover: #f7d694;
+  --btn-cta-band-bg: #f0c378;
+  --btn-cta-band-ink: #151714;
+  --btn-cta-band-hover: #f7d28f;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-ok: var(--ok);
+  --color-on-ok: var(--on-ok);
+  --color-danger: var(--danger);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-panel-dark: var(--panel-dark);
+  --color-panel-scrim: var(--panel-scrim);
+  --color-panel-kicker: var(--panel-kicker);
+  --color-panel-sub: var(--panel-sub);
+  --font-head: var(--font-bricolage), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 88px;
+    scroll-behavior: smooth;
+  }
+
+  /* Avoid double-smoothing while Lenis manages wheel & anchor scrolling. */
+  html.lenis.lenis-smooth {
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-head);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  h3 {
+    font-family: var(--font-head);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="radio"]:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  label:has(> input[type="radio"]:not(:disabled)),
+  label:has(> input[type="checkbox"]:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+.wrap {
+  width: min(100% - 2 * clamp(16px, 4vw, 36px), 1200px);
+  margin-inline: auto;
+}
+
+.brand-img {
+  filter: var(--logo-filter);
+}
+
+.frame-chevron {
+  clip-path: var(--chevron);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Shared button & field classes for consistent 44px tap targets and tactile states (R-03, R-39). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  text-align: center;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--brand);
+  background-color: var(--brand-tint);
+  color: var(--ink);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.48;
+}
+
+.btn-primary {
+  background-color: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-hover);
+  border-color: var(--brand-hover);
+  color: var(--on-brand);
+}
+
+.btn-hero-ghost {
+  background-color: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.65);
+  color: #ffffff;
+}
+
+.btn-hero-ghost:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #151714;
+}
+
+.btn-hero-white {
+  background-color: var(--btn-cta-band-bg);
+  border-color: var(--btn-cta-band-bg);
+  color: var(--btn-cta-band-ink);
+}
+
+.btn-hero-white:hover:not(:disabled) {
+  background-color: var(--btn-cta-band-hover);
+  border-color: var(--btn-cta-band-hover);
+  color: var(--btn-cta-band-ink);
+}
+
+.btn-ok {
+  background-color: var(--ok);
+  border-color: var(--ok);
+  color: var(--on-ok);
+}
+
+.btn-plain {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--brand);
+  padding-inline: 12px;
+}
+
+.btn-plain:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: var(--brand-tint);
+  color: var(--brand-hover);
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+
+.btn-lg {
+  min-height: 50px;
+  padding: 13px 26px;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+
+.input-control {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+
+.input-control:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+.input-control::placeholder {
+  color: var(--muted);
+}
+
+.input-control[aria-invalid="true"] {
+  border-color: var(--danger);
+  border-width: 2px;
+}
+
+/* Interactive product card elevation on hover */
+.card-interactive {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.24s ease;
+}
+
+.card-interactive:hover {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+/* Subtle section header divider label (no pill badge clutter above H1, R-09) */
+.kicker {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: 0.02em;
+}
+
+/* Numbered 5-step rental route connector */
+.route-connector {
+  position: relative;
+}
+
+.route-connector::after {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 50px;
+  bottom: 0;
+  border-left: 1.5px dashed var(--line-strong);
+}
+
+.route-connector:last-child::after {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .route-connector::after {
+    left: 52px;
+    right: -12px;
+    top: 22px;
+    bottom: auto;
+    border-left: 0;
+    border-top: 1.5px dashed var(--line-strong);
+  }
+}
+
+/* Responsive data tables that stack cleanly on narrow phones (R-03) */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.data-table th,
+.data-table td {
+  padding: 14px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  background-color: var(--surface-2);
+  white-space: nowrap;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background-color: color-mix(in srgb, var(--brand-tint) 45%, var(--surface));
+}
+
+.data-table tr.is-new td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+
+@media (max-width: 860px) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .data-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table tbody tr:hover td {
+    background-color: transparent;
+  }
+
+  .data-table td {
+    position: relative;
+    padding: 5px 0 5px 9.2em;
+    border: 0;
+    text-align: left !important;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 8.6em;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .data-table tr.is-new {
+    box-shadow: inset 3px 0 0 var(--ok);
+  }
+
+  .data-table tr.is-new td:first-child {
+    box-shadow: none;
+  }
+}
+
+/* Keep Leaflet map tiles beneath sticky site header */
+.leaflet-container {
+  z-index: 1;
+  font-family: var(--font-body);
+}
+
+/* Motion respects prefers-reduced-motion across every transition & reveal (R-19, R-39) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .card-interactive,
+  .card-interactive:hover,
+  .btn,
+  .input-control,
+  a {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .input-control,
+  a {
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s ease;
+  }
+  .spin-once-loader {
+    animation: sa-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes sa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .btn {
+    border: 2px solid CanvasText;
+  }
+  .status-dot,
+  .done-mark {
+    forced-color-adjust: none;
+  }
+}
