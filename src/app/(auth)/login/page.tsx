@@ -10,12 +10,6 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { translateAuthError } from '@/lib/supabase/queries';
 import { isSafeNextPath, loginSchema } from '@/lib/validation/schemas';
 
-const LOGIN_HIGHLIGHTS = [
-  { label: 'Jam buka', value: '06.00 - 20.00' },
-  { label: 'Radius antar', value: 'Maks. 25 km' },
-  { label: 'Maks. sewa', value: '10 hari' },
-];
-
 function LoginPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,7 +25,7 @@ function LoginPageInner() {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(
     callbackError === 'auth_callback_failed'
-      ? 'Tautan verifikasi tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau minta tautan baru.'
+      ? 'Tautan verifikasi tidak valid atau kedaluwarsa. Coba masuk atau minta tautan baru.'
       : null,
   );
 
@@ -120,9 +114,7 @@ function LoginPageInner() {
       if (error) {
         setResetMessage(translateAuthError(error.message).text);
       } else {
-        setResetMessage(
-          `Jika email ${targetEmail} terdaftar, tautan reset password telah dikirim ke kotak masuk Anda.`,
-        );
+        setResetMessage(`Jika ${targetEmail} terdaftar, tautan reset telah dikirim.`);
       }
     } finally {
       setResetSending(false);
@@ -134,41 +126,18 @@ function LoginPageInner() {
     : '/register';
 
   return (
-    <AuthShell
-      mode="login"
-      switchHref={registerHref}
-      imageSrc="/img/auth-login.jpg"
-      imageAlt="Tenda kemping oranye-kuning dan pendaki di tebing batu menghadap puncak gunung keemasan saat senja"
-      imagePosition="object-[52%_54%]"
-      eyebrow="explore the unseen"
-      visualTitle="Siapkan perlengkapan untuk perjalanan berikutnya"
-      visualSubtitle="Ambil langsung di Basecamp Pasir Koja atau pilih pengantaran ke titik Anda setiap hari pukul 06.00 sampai 20.00 WIB."
-      highlights={LOGIN_HIGHLIGHTS}
-    >
-      <div className="mb-5">
-        <h1 className="m-0 text-[clamp(1.75rem,1.35rem+1.3vw,2.25rem)] tracking-[-0.02em]">
-          Selamat datang kembali
-        </h1>
-        <p className="mt-1.5 mb-0 text-sm text-muted">
-          Masuk untuk mengisi keranjang, memesan barang, dan memantau status sewa Anda.
-        </p>
-      </div>
+    <AuthShell>
+      <h1 className="m-0 mb-5 text-[1.75rem] tracking-[-0.02em]">Masuk</h1>
 
       {nextParam && isSafeNextPath(nextParam) && (
         <Notice tone="ok" className="mb-4">
-          <p className="m-0">Silakan masuk dulu untuk melanjutkan ke halaman yang Anda tuju.</p>
+          <p className="m-0">Masuk dulu untuk melanjutkan.</p>
         </Notice>
       )}
 
       {formError && (
         <Notice tone="err" className="mb-4">
-          <p className="m-0">
-            {formError}{' '}
-            <Link href={registerHref} className="font-semibold underline">
-              Daftar
-            </Link>{' '}
-            jika belum punya akun.
-          </p>
+          <p className="m-0">{formError}</p>
         </Notice>
       )}
 
@@ -191,7 +160,7 @@ function LoginPageInner() {
           />
           {fieldErrors.email && (
             <span id="login-email-err" className="text-[0.83rem] font-semibold text-danger">
-              Perlu diperbaiki: {fieldErrors.email}
+              {fieldErrors.email}
             </span>
           )}
         </div>
@@ -224,13 +193,13 @@ function LoginPageInner() {
           />
           {fieldErrors.password && (
             <span id="login-password-err" className="text-[0.83rem] font-semibold text-danger">
-              Perlu diperbaiki: {fieldErrors.password}
+              {fieldErrors.password}
             </span>
           )}
         </div>
 
         <button type="submit" disabled={submitting} className="btn btn-primary w-full mt-1">
-          {submitting ? 'Memproses...' : 'Masuk ke akun'}
+          {submitting ? 'Memproses...' : 'Masuk'}
         </button>
       </form>
 
@@ -239,7 +208,6 @@ function LoginPageInner() {
           onSubmit={handleResetSubmit}
           className="mt-4 grid gap-3 rounded-xl border border-line bg-surface-2 p-4"
         >
-          <p className="m-0 text-sm font-semibold text-ink">Reset password</p>
           <label className="grid gap-1 text-xs font-semibold text-muted">
             <span>Email terdaftar</span>
             <input
@@ -261,10 +229,10 @@ function LoginPageInner() {
         </form>
       )}
 
-      <p className="mt-6 mb-0 text-center text-sm text-muted">
+      <p className="mt-5 mb-0 text-center text-sm text-muted">
         Belum punya akun?{' '}
         <Link href={registerHref} className="font-semibold text-brand underline underline-offset-3">
-          Daftar di sini
+          Daftar
         </Link>
       </p>
     </AuthShell>
@@ -276,7 +244,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="grid min-h-dvh place-items-center bg-bg p-6">
-          <LoadingNotice message="Memuat formulir masuk..." />
+          <LoadingNotice message="Memuat..." />
         </div>
       }
     >
