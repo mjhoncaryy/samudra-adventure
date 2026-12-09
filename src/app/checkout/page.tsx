@@ -21,10 +21,10 @@ import {
   createOrderViaRpc,
   fetchBasecamp,
   fetchCatalog,
-  type StockShortage,
 } from '@/lib/supabase/queries';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useCartStore, useUserCart } from '@/stores/cart';
+import { notify } from '@/stores/notify';
 
 const DeliveryMap = dynamic(
   () => import('@/components/checkout/DeliveryMap').then((mod) => mod.DeliveryMap),
@@ -97,8 +97,6 @@ export default function CheckoutPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [shortages, setShortages] = useState<StockShortage[]>([]);
 
   useEffect(() => {
     document.title = 'Pengambilan dan pembayaran | Samudra Adventure';
@@ -175,11 +173,14 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (submitting) return;
     setFieldErrors({});
-    setSubmitError(null);
-    setShortages([]);
 
     if (!user || !cart.period || !hasValidPeriod) {
-      setSubmitError('Periode sewa tidak valid. Kembali ke keranjang untuk mengatur tanggal.');
+      notify.toast({
+        tone: 'warn',
+        title: 'Periode sewa tidak valid',
+        message: 'Kembali ke keranjang untuk mengatur tanggal sewa.',
+        action: { label: 'Ke keranjang', href: '/cart' },
+      });
       return;
     }
 
@@ -205,14 +206,20 @@ export default function CheckoutPage() {
         deliveryLat: flat.deliveryLat?.[0],
         termsAccepted: flat.termsAccepted?.[0],
       });
-      setSubmitError('Periksa kembali bagian formulir yang ditandai merah.');
+      notify.toast({
+        tone: 'err',
+        title: 'Formulir belum lengkap',
+        message: 'Periksa kembali bagian formulir yang ditandai merah.',
+      });
       return;
     }
 
     if (isOutOfRadius && deliveryQuote) {
-      setSubmitError(
-        `Titik antar ${deliveryQuote.distanceKm.toLocaleString('id-ID')} km dari basecamp. Pengantaran hanya sampai ${RENTAL_CONFIG.maxKm} km.`,
-      );
+      notify.toast({
+        tone: 'err',
+        title: 'Di luar jangkauan antar',
+        message: `Titik antar ${deliveryQuote.distanceKm.toLocaleString('id-ID')} km dari basecamp. Pengantaran hanya sampai ${RENTAL_CONFIG.maxKm} km.`,
+      });
       return;
     }
 
@@ -235,9 +242,23 @@ export default function CheckoutPage() {
       });
 
       if (!result.ok) {
-        setSubmitError(result.error);
-        if (result.shortages) {
-          setShortages(result.shortages);
+        if (result.shortages && result.shortages.length > 0) {
+          notify.modal({
+            tone: 'err',
+            title: 'Stok barang berubah',
+            message: result.error,
+            details: result.shortages.map(
+              (s) => `${s.productName} (${s.variantName}): diminta ${s.requested}, tersisa ${s.available}.`,
+            ),
+            closeLabel: 'Tutup',
+            action: { label: 'Kembali ke keranjang', href: '/cart' },
+          });
+        } else {
+          notify.toast({
+            tone: 'err',
+            title: 'Checkout gagal',
+            message: result.error,
+          });
         }
         return;
       }
@@ -245,6 +266,11 @@ export default function CheckoutPage() {
       redirected = true;
       setRedirectingOrderId(result.orderId);
       clearCart(user.id, result.orderId);
+      notify.toast({
+        tone: 'ok',
+        title: 'Pesanan berhasil dibuat',
+        message: 'Silakan selesaikan pembayaran QRIS sebelum batas waktu habis.',
+      });
       router.replace(`/orders/${result.orderId}/pay`);
     } finally {
       if (!redirected) {
@@ -299,28 +325,6 @@ export default function CheckoutPage() {
                   Pengambilan dan pembayaran
                 </h1>
               </div>
-
-              {submitError && (
-                <Notice tone="err">
-                  <p className="m-0 font-semibold">{submitError}</p>
-                  {shortages.length > 0 && (
-                    <div className="mt-2">
-                      <ul className="m-0 pl-5 text-xs">
-                        {shortages.map((s) => (
-                          <li key={s.variantId}>
-                            {s.productName} ({s.variantName}): diminta {s.requested}, tersisa {s.available}.
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-2 mb-0">
-                        <Link href="/cart" className="font-semibold underline">
-                          Kembali ke keranjang untuk menyesuaikan
-                        </Link>
-                      </p>
-                    </div>
-                  )}
-                </Notice>
-              )}
 
               {/* 1. Fulfillment (FR-CHK-01..04) */}
               <section className="rounded-xl border border-line bg-surface p-5 sm:p-7">

@@ -17,6 +17,7 @@ import { fetchOrderById } from '@/lib/supabase/queries';
 import { formatJakartaDateTime } from '@/lib/rental/nights';
 import { formatRupiah } from '@/lib/rental/pricing';
 import { useCartStore } from '@/stores/cart';
+import { notify } from '@/stores/notify';
 
 function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
@@ -45,14 +46,58 @@ export default function OrderPayPage({
   const [qrLoading, setQrLoading] = useState(false);
   const [qrImgFailed, setQrImgFailed] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [statusInfo, setStatusInfo] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [realtimeLive, setRealtimeLive] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const initRequestedForOrderRef = useRef<string | null>(null);
+  const settledNotifiedRef = useRef(false);
+  const terminalNotifiedRef = useRef(false);
+  const orderNumberRef = useRef<string | null>(null);
   const restoreFromOrder = useCartStore((s) => s.restoreFromOrder);
+
+  useEffect(() => {
+    orderNumberRef.current = order?.orderNumber ?? null;
+  }, [order?.orderNumber]);
+
+  const notifyPaidAndRedirect = useCallback(
+    (targetOrderId: string) => {
+      if (!settledNotifiedRef.current) {
+        settledNotifiedRef.current = true;
+        const num = orderNumberRef.current;
+        notify.modal({
+          tone: 'ok',
+          title: 'Pembayaran diterima',
+          message: num
+            ? `Pembayaran QRIS untuk pesanan ${num} sudah terkonfirmasi.`
+            : 'Pembayaran QRIS pesanan Anda sudah terkonfirmasi.',
+          closeLabel: 'Lihat detail',
+        });
+      }
+      router.replace(`/orders/${targetOrderId}`);
+    },
+    [router],
+  );
+
+  const notifyTerminalStatus = useCallback(
+    (nextStatus: 'expired' | 'cancelled', customMessage?: string) => {
+      if (terminalNotifiedRef.current) return;
+      terminalNotifiedRef.current = true;
+      const num = orderNumberRef.current;
+      const label = num ? `pesanan ${num}` : 'pesanan ini';
+      notify.modal({
+        tone: nextStatus === 'cancelled' ? 'err' : 'warn',
+        title: nextStatus === 'cancelled' ? 'Pembayaran dibatalkan' : 'Waktu pembayaran habis',
+        message:
+          customMessage ??
+          (nextStatus === 'cancelled'
+            ? `Pembayaran untuk ${label} dibatalkan atau ditolak. Stok sudah dilepas kembali.`
+            : `Waktu pembayaran untuk ${label} sudah habis (15 menit), sehingga stok dilepas kembali.`),
+        closeLabel: 'Mengerti',
+      });
+    },
+    [],
+  );
 
   const loadOrder = useCallback(async () => {
     setLoading(true);
@@ -115,41 +160,47 @@ export default function OrderPayPage({
   const generateQris = useCallback(
     async (targetOrderId: string) => {
       setQrLoading(true);
-      setError(null);
-      setStatusInfo(null);
       setQrImgFailed(false);
       try {
         const res = await paymentProvider.createQris(targetOrderId);
         if (res.status === 'paid') {
-          router.replace(`/orders/${targetOrderId}`);
+          notifyPaidAndRedirect(targetOrderId);
           return;
         }
         if (res.status === 'expired') {
           setOrder((prev) => (prev ? { ...prev, status: 'expired' } : prev));
+          notifyTerminalStatus('expired');
           return;
         }
         if (res.status === 'failed') {
           setOrder((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
-          setError(res.error ?? 'Pembayaran QRIS dibatalkan atau ditolak.');
+          notifyTerminalStatus('cancelled', res.error ?? undefined);
           return;
         }
         setCharge(res);
       } catch (err) {
         if (err instanceof PaymentError) {
-          setError(err.message);
           if (err.expired) {
             setOrder((prev) => (prev ? { ...prev, status: 'expired' } : prev));
+            notifyTerminalStatus('expired', err.message);
           } else if (err.cancelled) {
             setOrder((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
+            notifyTerminalStatus('cancelled', err.message);
+          } else {
+            notify.toast({ tone: 'err', title: 'Gagal memuat QRIS', message: err.message });
           }
         } else {
-          setError('Gagal membuat kode QRIS. Tekan tombol coba lagi di bawah.');
+          notify.toast({
+            tone: 'err',
+            title: 'Gagal membuat QRIS',
+            message: 'Tekan tombol muat ulang QRIS untuk mencoba lagi.',
+          });
         }
       } finally {
         setQrLoading(false);
       }
     },
-    [paymentProvider, router],
+    [paymentProvider, notifyPaidAndRedirect, notifyTerminalStatus],
   );
 
   // Auto-generate or fetch cached QRIS charge as soon as a payable pending order loads.
@@ -183,11 +234,12 @@ export default function OrderPayPage({
           const nextRow = payload.new as { status?: string } | null;
           if (!nextRow?.status) return;
           if (nextRow.status === 'paid') {
-            router.replace(`/orders/${order.id}`);
+            notifyPaidAndRedirect(order.id);
           } else if (nextRow.status === 'expired' || nextRow.status === 'cancelled') {
             setOrder((prev) =>
               prev ? { ...prev, status: nextRow.status as Order['status'] } : prev,
             );
+            notifyTerminalStatus(nextRow.status);
           }
         },
       )
@@ -201,40 +253,49 @@ export default function OrderPayPage({
       setRealtimeLive(false);
       void supabase.removeChannel(channel);
     };
-  }, [supabase, order, isOwner, router]);
+  }, [supabase, order, isOwner, notifyPaidAndRedirect, notifyTerminalStatus]);
 
   async function handleCheckStatus() {
     if (!order || checking) return;
     setChecking(true);
-    setError(null);
-    setStatusInfo(null);
     try {
       const res = await paymentProvider.syncStatus(order.id);
       if (res.status === 'paid') {
-        router.replace(`/orders/${order.id}`);
+        notifyPaidAndRedirect(order.id);
         return;
       }
       if (res.status === 'expired') {
         setOrder((prev) => (prev ? { ...prev, status: 'expired' } : prev));
+        notifyTerminalStatus('expired');
         return;
       }
       if (res.status === 'failed') {
         setOrder((prev) => (prev ? { ...prev, status: 'cancelled' } : prev));
-        setError(res.error ?? 'Pembayaran QRIS dibatalkan atau ditolak.');
+        notifyTerminalStatus('cancelled', res.error ?? undefined);
         return;
       }
       if (res.qrUrl || res.qrString) {
         setCharge(res);
       }
-      setStatusInfo('Pembayaran belum masuk. Jika Anda baru saja scan, tunggu beberapa detik lalu cek lagi.');
+      notify.toast({
+        tone: 'warn',
+        title: 'Pembayaran belum masuk',
+        message: 'Jika Anda baru saja scan, tunggu beberapa detik lalu cek lagi.',
+      });
     } catch (err) {
       if (err instanceof PaymentError) {
-        setError(err.message);
         if (err.expired) {
           setOrder((prev) => (prev ? { ...prev, status: 'expired' } : prev));
+          notifyTerminalStatus('expired', err.message);
+        } else {
+          notify.toast({ tone: 'err', title: 'Gagal memeriksa status', message: err.message });
         }
       } else {
-        setError('Gagal memeriksa status pembayaran. Coba lagi.');
+        notify.toast({
+          tone: 'err',
+          title: 'Gagal memeriksa status',
+          message: 'Tidak dapat mengecek status pembayaran. Coba lagi.',
+        });
       }
     } finally {
       setChecking(false);
@@ -255,8 +316,10 @@ export default function OrderPayPage({
       link.click();
       link.remove();
       URL.revokeObjectURL(objectUrl);
+      notify.toast({ tone: 'ok', message: 'Gambar QRIS berhasil diunduh.' });
     } catch {
       window.open(charge.qrUrl, '_blank', 'noopener,noreferrer');
+      notify.toast({ tone: 'warn', message: 'Gambar QRIS dibuka di tab baru.' });
     }
   }
 
@@ -265,15 +328,21 @@ export default function OrderPayPage({
     try {
       await navigator.clipboard.writeText(charge.qrUrl);
       setCopiedUrl(true);
+      notify.toast({ tone: 'ok', message: 'URL QR disalin ke clipboard.' });
       window.setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
-      setError('Gagal menyalin URL QR. Salin manual dengan klik kanan pada gambar QR.');
+      notify.toast({
+        tone: 'err',
+        title: 'Gagal menyalin URL QR',
+        message: 'Salin manual dengan klik kanan pada gambar QR.',
+      });
     }
   }
 
   function handleRestoreCart() {
     if (!order) return;
     restoreFromOrder(order.id);
+    notify.toast({ tone: 'ok', message: 'Barang dikembalikan ke keranjang.' });
     router.push('/cart');
   }
 
@@ -362,18 +431,6 @@ export default function OrderPayPage({
                     </a>{' '}
                     (menu QRIS) untuk menyimulasikan scan dan pembayaran.
                   </p>
-                </Notice>
-              )}
-
-              {error && (
-                <Notice tone="err">
-                  <p className="m-0">{error}</p>
-                </Notice>
-              )}
-
-              {statusInfo && (
-                <Notice tone="ok">
-                  <p className="m-0">{statusInfo}</p>
                 </Notice>
               )}
 

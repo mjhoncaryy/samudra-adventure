@@ -23,7 +23,8 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useCartStore, useUserCart } from '@/stores/cart';
 import { PeriodPicker } from './PeriodPicker';
 import { ProductCard } from './ProductCard';
-import { EmptyOrErrorState, LoadingNotice, Notice } from '@/components/ui/Notice';
+import { EmptyOrErrorState, LoadingNotice } from '@/components/ui/Notice';
+import { notify } from '@/stores/notify';
 import BlurText from '@/components/reactbits/BlurText';
 import GlareHover from '@/components/reactbits/GlareHover';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
@@ -90,7 +91,6 @@ export function ShopClient({
 
   const [rpcAvailability, setRpcAvailability] = useState<Record<string, number> | null>(null);
   const [availLoading, setAvailLoading] = useState(false);
-  const [availError, setAvailError] = useState<string | null>(null);
   const [availRetryTick, setAvailRetryTick] = useState(0);
 
   const userCart = useUserCart(user?.id ?? null);
@@ -109,8 +109,6 @@ export function ShopClient({
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('default');
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [periodPrompt, setPeriodPrompt] = useState(false);
 
   useEffect(() => {
     setSearchInput(queryTextParam);
@@ -164,14 +162,12 @@ export function ShopClient({
   useEffect(() => {
     if (!activeFromIso || !activeToIso) {
       setRpcAvailability(null);
-      setAvailError(null);
       setAvailLoading(false);
       return;
     }
 
     let active = true;
     setAvailLoading(true);
-    setAvailError(null);
 
     void fetchAvailabilityMap(supabase, activeFromIso, activeToIso)
       .then((map) => {
@@ -181,9 +177,16 @@ export function ShopClient({
       })
       .catch((err) => {
         if (!active) return;
-        setAvailError(
-          err instanceof Error ? err.message : 'Gagal memeriksa ketersediaan barang.',
-        );
+        const msg = err instanceof Error ? err.message : 'Gagal memeriksa ketersediaan barang.';
+        notify.toast({
+          tone: 'err',
+          title: 'Stok gagal diperbarui',
+          message: msg,
+          action: {
+            label: 'Coba lagi',
+            onClick: () => setAvailRetryTick((t) => t + 1),
+          },
+        });
         setAvailLoading(false);
       });
 
@@ -202,7 +205,6 @@ export function ShopClient({
       if (activeFromIso && activeToIso) {
         const map = await fetchAvailabilityMap(supabase, activeFromIso, activeToIso);
         setRpcAvailability(map);
-        setAvailError(null);
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Gagal memuat katalog dari server.');
@@ -305,8 +307,8 @@ export function ShopClient({
     } else {
       setGuestPeriod(period);
     }
-    setPeriodPrompt(false);
     updateUrl({ period });
+    notify.toast({ tone: 'ok', message: 'Tanggal sewa diterapkan. Menampilkan stok tersedia.' });
   }
 
   function handleClearPeriod() {
@@ -325,7 +327,11 @@ export function ShopClient({
   }
 
   function handleNeedPeriod() {
-    setPeriodPrompt(true);
+    notify.toast({
+      tone: 'warn',
+      title: 'Pilih tanggal dulu',
+      message: 'Tentukan tanggal ambil dan kembali lalu tekan Cek ketersediaan sebelum menambah barang.',
+    });
     document.getElementById('periode')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -335,16 +341,27 @@ export function ShopClient({
       return;
     }
     if (user.role === 'admin') {
-      setStatusMessage('Akun admin hanya untuk mengelola pesanan dan stok. Masuk sebagai pelanggan untuk memesan.');
+      notify.toast({
+        tone: 'warn',
+        title: 'Khusus akun pelanggan',
+        message: 'Akun admin hanya untuk mengelola pesanan dan stok. Masuk sebagai pelanggan untuk memesan.',
+      });
       return;
     }
     const result = addItem(user.id, variantId, quantity, maxAvailable);
+    const nextCount = cartSummary.count + result.added;
     if (result.added > 0) {
-      setStatusMessage(
-        `${label} (${result.added}) ditambahkan ke keranjang.${result.capped ? ' Jumlah sudah mencapai batas stok tersedia.' : ''}`,
-      );
+      notify.toast({
+        tone: 'ok',
+        message: `${label} (${result.added}) ditambahkan ke keranjang.${result.capped ? ' Jumlah sudah mencapai batas stok tersedia.' : ''}`,
+        action: { label: `Lihat keranjang (${nextCount})`, href: '/cart' },
+      });
     } else {
-      setStatusMessage(`Jumlah ${label} di keranjang sudah mencapai batas stok tersedia.`);
+      notify.toast({
+        tone: 'warn',
+        message: `Jumlah ${label} di keranjang sudah mencapai batas stok tersedia.`,
+        action: { label: `Lihat keranjang (${nextCount})`, href: '/cart' },
+      });
     }
   }
 
@@ -466,48 +483,6 @@ export function ShopClient({
             onClear={handleClearPeriod}
           />
         </div>
-
-        {availError && (
-          <Notice tone="err" className="mt-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0">
-                Stok untuk tanggal ini belum bisa diperbarui: {availError}
-              </p>
-              <button
-                type="button"
-                onClick={() => setAvailRetryTick((t) => t + 1)}
-                className="btn btn-sm"
-              >
-                Coba lagi
-              </button>
-            </div>
-          </Notice>
-        )}
-
-        {periodPrompt && !hasValidPeriod && (
-          <Notice tone="warn" className="mt-3.5">
-            <p className="m-0">
-              Pilih tanggal ambil dan tanggal kembali terlebih dahulu lalu tekan{' '}
-              <strong>Cek ketersediaan</strong> sebelum menambahkan barang ke keranjang.
-            </p>
-          </Notice>
-        )}
-
-        {statusMessage && (
-          <Notice tone="ok" className="mt-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0">{statusMessage}</p>
-              {user?.role === 'customer' && (
-                <Link
-                  href="/cart"
-                  className="font-semibold text-brand underline underline-offset-3 whitespace-nowrap"
-                >
-                  Lihat keranjang ({cartSummary.count})
-                </Link>
-              )}
-            </div>
-          </Notice>
-        )}
       </div>
 
       {/* 3. Mobile & Tablet (< lg) sticky visual category thumbnail strip + search */}

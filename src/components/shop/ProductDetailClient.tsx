@@ -18,6 +18,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { buildStockFallbackMap, fetchAvailabilityMap } from '@/lib/supabase/queries';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useCartStore, useUserCart } from '@/stores/cart';
+import { notify } from '@/stores/notify';
 import { Notice, StockIndicator } from '@/components/ui/Notice';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { PeriodPicker } from './PeriodPicker';
@@ -64,7 +65,6 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
   );
   const [qty, setQty] = useState(1);
   const [showPeriodEditor, setShowPeriodEditor] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
 
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, number>>(() =>
     buildStockFallbackMap([product]),
@@ -91,9 +91,10 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setFeedback({
-            tone: 'warn',
-            text: err instanceof Error ? err.message : 'Gagal mengecek ketersediaan stok.',
+          notify.toast({
+            tone: 'err',
+            title: 'Stok gagal diperbarui',
+            message: err instanceof Error ? err.message : 'Gagal mengecek ketersediaan stok.',
           });
         }
       });
@@ -134,7 +135,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
       setGuestPeriod(period);
     }
     setShowPeriodEditor(false);
-    setFeedback(null);
+    notify.toast({ tone: 'ok', message: 'Tanggal sewa diperbarui.' });
     const params = new URLSearchParams();
     params.set('from', toJakartaIso(period.pickupDate, period.pickupHour));
     params.set('to', toJakartaIso(period.returnDate, period.returnHour));
@@ -149,17 +150,19 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
       return;
     }
     if (user.role === 'admin') {
-      setFeedback({
+      notify.toast({
         tone: 'warn',
-        text: 'Akun admin tidak dapat membuat pesanan. Masuk sebagai pelanggan untuk menyewa.',
+        title: 'Khusus akun pelanggan',
+        message: 'Akun admin tidak dapat membuat pesanan. Masuk sebagai pelanggan untuk menyewa.',
       });
       return;
     }
     if (!hasValidPeriod) {
       setShowPeriodEditor(true);
-      setFeedback({
+      notify.toast({
         tone: 'warn',
-        text: 'Pilih tanggal ambil dan kembali terlebih dahulu sebelum menambahkan ke keranjang.',
+        title: 'Pilih tanggal dulu',
+        message: 'Pilih tanggal ambil dan kembali terlebih dahulu sebelum menambahkan ke keranjang.',
       });
       return;
     }
@@ -168,9 +171,10 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
     const addCount = Math.min(qty, remainingCanAdd);
     const res = addItem(user.id, selectedVariant.id, addCount, available);
     setQty(1);
-    setFeedback({
+    notify.toast({
       tone: 'ok',
-      text: `${product.name}${selectedVariant.name !== 'Standar' ? ` (${selectedVariant.name})` : ''} x${res.added} masuk ke keranjang.`,
+      message: `${product.name}${selectedVariant.name !== 'Standar' ? ` (${selectedVariant.name})` : ''} x${res.added} masuk ke keranjang.`,
+      action: { label: 'Buka keranjang', href: '/cart' },
     });
   }
 
@@ -282,19 +286,6 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
               <p className="m-0">
                 <strong>Catatan:</strong> {product.notes}
               </p>
-            </Notice>
-          )}
-
-          {feedback && (
-            <Notice tone={feedback.tone}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="m-0">{feedback.text}</p>
-                {feedback.tone === 'ok' && (
-                  <Link href="/cart" className="font-semibold text-brand underline underline-offset-3">
-                    Buka keranjang
-                  </Link>
-                )}
-              </div>
             </Notice>
           )}
 

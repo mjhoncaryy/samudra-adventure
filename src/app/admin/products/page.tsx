@@ -15,6 +15,7 @@ import { adminPriceSchema, adminStockSchema } from '@/lib/validation/schemas';
 import { EmptyOrErrorState, LoadingNotice, Notice } from '@/components/ui/Notice';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { fetchCatalog, fetchOrders } from '@/lib/supabase/queries';
+import { notify } from '@/stores/notify';
 
 type SaveResult = { ok: boolean; error?: string };
 
@@ -47,12 +48,18 @@ function VariantStockRow({
     const res = await onSaveStock(variant.id, parsedStock);
     setSaving(false);
     if (!res.ok) {
-      setError(res.error ?? 'Gagal menyimpan stok.');
+      const msg = res.error ?? 'Gagal menyimpan stok.';
+      setError(msg);
+      notify.toast({ tone: 'err', title: 'Gagal menyimpan stok', message: msg });
       return;
     }
     setWarningNights(null);
     setError(null);
     setSaved(true);
+    notify.toast({
+      tone: 'ok',
+      message: `Stok ${product.name} (${variant.name}) diperbarui menjadi ${parsedStock}.`,
+    });
     window.setTimeout(() => setSaved(false), 2000);
   }
 
@@ -233,11 +240,17 @@ function ProductEditorCard({
     const res = await onSavePrice(product.id, parsed.data.price, parsed.data.compareAtPrice);
     setSaving(false);
     if (!res.ok) {
-      setError(res.error ?? 'Gagal menyimpan harga.');
+      const msg = res.error ?? 'Gagal menyimpan harga.';
+      setError(msg);
+      notify.toast({ tone: 'err', title: 'Gagal menyimpan harga', message: msg });
       return;
     }
 
     setSaved(true);
+    notify.toast({
+      tone: 'ok',
+      message: `Harga ${product.name} diperbarui menjadi ${formatRupiah(parsed.data.price)}.`,
+    });
     window.setTimeout(() => setSaved(false), 2000);
   }
 

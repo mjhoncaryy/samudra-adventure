@@ -9,6 +9,7 @@ import { formatJakartaDateTime, parseJakartaIsoToParts } from '@/lib/rental/nigh
 import { formatRupiah } from '@/lib/rental/pricing';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { fetchOrderById, fetchOrders } from '@/lib/supabase/queries';
+import { notify } from '@/stores/notify';
 
 type StatusFilter = OrderStatus | 'all';
 type FulfillmentFilter = FulfillmentType | 'all';
@@ -49,7 +50,9 @@ export default function AdminOrdersPage() {
       const list = await fetchOrders(supabase);
       setOrders(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat daftar pesanan.');
+      const msg = err instanceof Error ? err.message : 'Gagal memuat daftar pesanan.';
+      setError(msg);
+      notify.toast({ tone: 'err', title: 'Gagal memuat pesanan', message: msg });
     } finally {
       setLoading(false);
     }
@@ -99,6 +102,13 @@ export default function AdminOrdersPage() {
               });
               if (becamePaid) {
                 setNewlyPaidIds((prev) => (prev.includes(fresh.id) ? prev : [...prev, fresh.id]));
+                notify.toast({
+                  tone: 'ok',
+                  title: 'Pesanan baru dibayar',
+                  message: `${fresh.orderNumber} (${fresh.customerName})`,
+                  action: { label: 'Lihat detail', href: `/admin/orders/${fresh.id}` },
+                  durationMs: 8000,
+                });
               }
             })
             .catch(() => {
@@ -120,6 +130,7 @@ export default function AdminOrdersPage() {
 
   function acknowledgeNewOrders() {
     setNewlyPaidIds([]);
+    notify.toast({ tone: 'ok', message: 'Semua pesanan baru ditandai sudah dibaca.' });
   }
 
   const newSet = useMemo(() => new Set(newlyPaidIds), [newlyPaidIds]);

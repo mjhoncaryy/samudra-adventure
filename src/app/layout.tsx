@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeSync } from '@/components/ui/ThemeSync';
 import { SmoothScroll } from '@/components/ui/SmoothScroll';
+import { NotifyHost } from '@/components/ui/NotifyHost';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 
 const bricolageGrotesque = Bricolage_Grotesque({
@@ -69,6 +70,7 @@ export default function RootLayout({
         <AuthProvider>
           <ThemeSync />
           <SmoothScroll />
+          <NotifyHost />
           {children}
         </AuthProvider>
       </body>

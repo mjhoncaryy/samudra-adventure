@@ -1,14 +1,15 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthShell, PasswordInput } from '@/components/auth/AuthShell';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { LoadingNotice, Notice } from '@/components/ui/Notice';
+import { LoadingNotice } from '@/components/ui/Notice';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { translateAuthError } from '@/lib/supabase/queries';
 import { isSafeNextPath, loginSchema } from '@/lib/validation/schemas';
+import { notify } from '@/stores/notify';
 
 function LoginPageInner() {
   const router = useRouter();
@@ -23,20 +24,34 @@ function LoginPageInner() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const [formError, setFormError] = useState<string | null>(
-    callbackError === 'auth_callback_failed'
-      ? 'Tautan verifikasi tidak valid atau kedaluwarsa. Coba masuk atau minta tautan baru.'
-      : null,
-  );
 
   const [showReset, setShowReset] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetSending, setResetSending] = useState(false);
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const shownQueryNoticeRef = useRef<string | null>(null);
 
   useEffect(() => {
     document.title = 'Masuk | Samudra Adventure';
   }, []);
+
+  useEffect(() => {
+    const key = `${callbackError ?? ''}|${nextParam ?? ''}`;
+    if (shownQueryNoticeRef.current === key) return;
+    if (callbackError === 'auth_callback_failed') {
+      shownQueryNoticeRef.current = key;
+      notify.toast({
+        tone: 'err',
+        title: 'Verifikasi gagal',
+        message: 'Tautan verifikasi tidak valid atau kedaluwarsa. Coba masuk atau minta tautan baru.',
+      });
+    } else if (nextParam && isSafeNextPath(nextParam)) {
+      shownQueryNoticeRef.current = key;
+      notify.toast({
+        tone: 'warn',
+        message: 'Masuk dulu untuk melanjutkan.',
+      });
+    }
+  }, [callbackError, nextParam]);
 
   useEffect(() => {
     if (!hydrated || !user) return;
@@ -53,7 +68,6 @@ function LoginPageInner() {
     e.preventDefault();
     if (submitting) return;
     setFieldErrors({});
-    setFormError(null);
 
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
@@ -77,12 +91,17 @@ function LoginPageInner() {
         if (mapped.field) {
           setFieldErrors({ [mapped.field]: mapped.text });
         } else {
-          setFormError(mapped.text);
+          notify.toast({
+            tone: 'err',
+            title: 'Gagal masuk',
+            message: mapped.text,
+          });
         }
         return;
       }
 
       const profile = await refreshProfile();
+      notify.toast({ tone: 'ok', message: 'Berhasil masuk.' });
       router.refresh();
       if (profile?.role === 'admin') {
         router.push('/admin/orders');
@@ -101,20 +120,34 @@ function LoginPageInner() {
     if (resetSending) return;
     const targetEmail = resetEmail.trim();
     if (!targetEmail || !targetEmail.includes('@')) {
-      setResetMessage('Masukkan alamat email yang valid.');
+      notify.toast({
+        tone: 'err',
+        title: 'Email tidak valid',
+        message: 'Masukkan alamat email yang valid.',
+      });
       return;
     }
 
     setResetSending(true);
-    setResetMessage(null);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
         redirectTo: `${window.location.origin}/auth/callback?next=/shop`,
       });
       if (error) {
-        setResetMessage(translateAuthError(error.message).text);
+        notify.toast({
+          tone: 'err',
+          title: 'Gagal mengirim tautan',
+          message: translateAuthError(error.message).text,
+        });
       } else {
-        setResetMessage(`Jika ${targetEmail} terdaftar, tautan reset telah dikirim.`);
+        setShowReset(false);
+        setResetEmail('');
+        notify.modal({
+          tone: 'ok',
+          title: 'Tautan reset dikirim',
+          message: `Jika ${targetEmail} terdaftar, periksa kotak masuk atau folder spam email Anda untuk mengatur ulang password.`,
+          closeLabel: 'Mengerti',
+        });
       }
     } finally {
       setResetSending(false);
@@ -128,18 +161,6 @@ function LoginPageInner() {
   return (
     <AuthShell>
       <h1 className="m-0 mb-5 text-[1.75rem] tracking-[-0.02em]">Masuk</h1>
-
-      {nextParam && isSafeNextPath(nextParam) && (
-        <Notice tone="ok" className="mb-4">
-          <p className="m-0">Masuk dulu untuk melanjutkan.</p>
-        </Notice>
-      )}
-
-      {formError && (
-        <Notice tone="err" className="mb-4">
-          <p className="m-0">{formError}</p>
-        </Notice>
-      )}
 
       <form onSubmit={handleSubmit} noValidate className="grid gap-4">
         <div className="grid gap-1.5">
@@ -174,7 +195,6 @@ function LoginPageInner() {
               type="button"
               onClick={() => {
                 setShowReset((v) => !v);
-                setResetMessage(null);
               }}
               aria-expanded={showReset}
               className="inline-flex min-h-[44px] items-center px-1 -my-2 text-xs font-semibold text-brand underline underline-offset-3 hover:text-brand-hover"
@@ -206,6 +226,7 @@ function LoginPageInner() {
       {showReset && (
         <form
           onSubmit={handleResetSubmit}
+          noValidate
           className="mt-4 grid gap-3 rounded-xl border border-line bg-surface-2 p-4"
         >
           <label className="grid gap-1 text-xs font-semibold text-muted">
@@ -221,11 +242,6 @@ function LoginPageInner() {
           <button type="submit" disabled={resetSending} className="btn btn-sm">
             {resetSending ? 'Mengirim...' : 'Kirim tautan reset'}
           </button>
-          {resetMessage && (
-            <p role="status" className="m-0 text-xs text-muted">
-              {resetMessage}
-            </p>
-          )}
         </form>
       )}
 

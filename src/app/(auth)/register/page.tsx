@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthShell, PasswordInput } from '@/components/auth/AuthShell';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { LoadingNotice, Notice } from '@/components/ui/Notice';
+import { LoadingNotice } from '@/components/ui/Notice';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { translateAuthError } from '@/lib/supabase/queries';
 import { isSafeNextPath, registerSchema } from '@/lib/validation/schemas';
+import { notify } from '@/stores/notify';
 
 function RegisterPageInner() {
   const router = useRouter();
@@ -29,8 +30,10 @@ function RegisterPageInner() {
     email?: string;
     password?: string;
   }>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
+
+  const loginHref = isSafeNextPath(nextParam)
+    ? `/login?next=${encodeURIComponent(nextParam)}`
+    : '/login';
 
   useEffect(() => {
     document.title = 'Daftar akun | Samudra Adventure';
@@ -51,8 +54,6 @@ function RegisterPageInner() {
     e.preventDefault();
     if (submitting) return;
     setFieldErrors({});
-    setFormError(null);
-    setConfirmationEmail(null);
 
     const parsed = registerSchema.safeParse({ fullName, phone, email, password });
     if (!parsed.success) {
@@ -86,7 +87,11 @@ function RegisterPageInner() {
         if (mapped.field) {
           setFieldErrors({ [mapped.field]: mapped.text });
         } else {
-          setFormError(mapped.text);
+          notify.toast({
+            tone: 'err',
+            title: 'Pendaftaran gagal',
+            message: mapped.text,
+          });
         }
         return;
       }
@@ -94,44 +99,38 @@ function RegisterPageInner() {
       // Supabase returns empty identities when email already exists with confirmation enabled.
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         setFieldErrors({ email: 'Email ini sudah terdaftar. Silakan masuk.' });
+        notify.toast({
+          tone: 'warn',
+          title: 'Email sudah terdaftar',
+          message: 'Silakan masuk menggunakan email tersebut.',
+        });
         return;
       }
 
       if (data.session) {
         await refreshProfile();
+        notify.toast({ tone: 'ok', message: 'Akun berhasil dibuat.' });
         router.refresh();
         router.push(nextSafe);
         return;
       }
 
-      setConfirmationEmail(parsed.data.email);
+      setPassword('');
+      notify.modal({
+        tone: 'ok',
+        title: 'Periksa email Anda',
+        message: `Tautan verifikasi sudah dikirim ke ${parsed.data.email}. Buka tautan tersebut (cek juga folder spam) untuk mengaktifkan akun Anda.`,
+        closeLabel: 'Tutup',
+        action: { label: 'Ke halaman masuk', href: loginHref },
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
-  const loginHref = isSafeNextPath(nextParam)
-    ? `/login?next=${encodeURIComponent(nextParam)}`
-    : '/login';
-
   return (
     <AuthShell>
       <h1 className="m-0 mb-5 text-[1.75rem] tracking-[-0.02em]">Daftar</h1>
-
-      {confirmationEmail && (
-        <Notice tone="ok" className="mb-4">
-          <p className="m-0 font-semibold">Periksa email Anda</p>
-          <p className="mt-1 mb-0 text-xs text-muted">
-            Tautan verifikasi dikirim ke <strong className="text-ink">{confirmationEmail}</strong>.
-          </p>
-        </Notice>
-      )}
-
-      {formError && (
-        <Notice tone="err" className="mb-4">
-          <p className="m-0">{formError}</p>
-        </Notice>
-      )}
 
       <form onSubmit={handleSubmit} noValidate className="grid gap-4">
         <div className="grid gap-1.5">

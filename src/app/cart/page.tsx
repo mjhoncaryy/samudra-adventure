@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { Product, RentalPeriod } from '@/types/domain';
 import { SiteHeader } from '@/components/ui/SiteHeader';
 import { SiteFooter } from '@/components/ui/SiteFooter';
-import { EmptyOrErrorState, LoadingNotice, Notice } from '@/components/ui/Notice';
+import { EmptyOrErrorState, LoadingNotice } from '@/components/ui/Notice';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { PeriodPicker } from '@/components/shop/PeriodPicker';
 import { StepProgress } from '@/components/ui/StepProgress';
@@ -24,6 +24,7 @@ import {
 } from '@/lib/supabase/queries';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useCartStore, useUserCart } from '@/stores/cart';
+import { notify } from '@/stores/notify';
 
 export default function CartPage() {
   const router = useRouter();
@@ -64,7 +65,7 @@ export default function CartPage() {
   const removeItem = useCartStore((s) => s.removeItem);
 
   const [editingDates, setEditingDates] = useState(false);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const lastCartAlertRef = useRef<string>('');
 
   useEffect(() => {
     document.title = 'Keranjang | Samudra Adventure';
@@ -115,7 +116,9 @@ export default function CartPage() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Gagal mengecek ketersediaan stok.');
+          const msg = err instanceof Error ? err.message : 'Gagal mengecek ketersediaan stok.';
+          setLoadError(msg);
+          notify.toast({ tone: 'err', title: 'Stok gagal dicek', message: msg });
         }
       })
       .finally(() => {
@@ -166,11 +169,38 @@ export default function CartPage() {
     hasValidPeriod &&
     conflictingLines.length === 0;
 
+  const conflictKey = conflictingLines.map((l) => `${l.variantId}:${l.quantity}/${l.available}`).join(',');
+  useEffect(() => {
+    if (!hydrated || !user || user.role === 'admin' || catalogLoading || availLoading || resolvedLines.length === 0) {
+      lastCartAlertRef.current = '';
+      return;
+    }
+    const nextKey = conflictKey ? `conflict:${conflictKey}` : !hasValidPeriod ? 'invalid-period' : '';
+    if (nextKey === lastCartAlertRef.current) return;
+    lastCartAlertRef.current = nextKey;
+    if (conflictingLines.length > 0) {
+      notify.toast({
+        tone: 'err',
+        title: `${conflictingLines.length} barang melebihi stok tersedia`,
+        message: 'Kurangi jumlahnya, hapus barang, atau ubah tanggal sebelum lanjut ke checkout.',
+      });
+    } else if (!hasValidPeriod) {
+      notify.toast({
+        tone: 'warn',
+        title: 'Tanggal sewa belum valid',
+        message: 'Pilih tanggal ambil dan kembali sebelum melanjutkan.',
+      });
+    }
+  }, [hydrated, user, catalogLoading, availLoading, resolvedLines.length, conflictKey, conflictingLines.length, hasValidPeriod]);
+
   function handleApplyPeriod(period: RentalPeriod) {
     if (!user) return;
     setPeriod(user.id, period);
     setEditingDates(false);
-    setStatusNotice('Tanggal sewa diperbarui dan ketersediaan dicek ulang.');
+    notify.toast({
+      tone: 'ok',
+      message: 'Tanggal sewa diperbarui dan ketersediaan dicek ulang.',
+    });
   }
 
   return (
@@ -210,31 +240,6 @@ export default function CartPage() {
               <StepProgress current={1} />
 
               <h1 className="mb-5 text-[clamp(2rem,1.4rem+2vw,2.75rem)]">Keranjang</h1>
-
-              {statusNotice && (
-                <Notice tone="ok" className="mb-4">
-                  <p className="m-0">{statusNotice}</p>
-                </Notice>
-              )}
-
-              {conflictingLines.length > 0 && (
-                <Notice tone="err" className="mb-4">
-                  <p className="m-0">
-                    <strong>
-                      {conflictingLines.length} barang melebihi stok tersedia untuk tanggal ini.
-                    </strong>{' '}
-                    Kurangi jumlahnya, hapus barang, atau ubah tanggal sebelum lanjut ke checkout.
-                  </p>
-                </Notice>
-              )}
-
-              {!hasValidPeriod && (
-                <Notice tone="warn" className="mb-4">
-                  <p className="m-0">
-                    <strong>Tanggal sewa belum valid.</strong> Pilih tanggal ambil dan kembali sebelum melanjutkan.
-                  </p>
-                </Notice>
-              )}
 
               {/* Rental period section with inline re-check (FR-CART-04) */}
               <section
@@ -340,7 +345,6 @@ export default function CartPage() {
                               compact
                               onChange={(next) => {
                                 updateQuantity(user.id, line.variantId, next);
-                                setStatusNotice(null);
                               }}
                             />
                             {line.exceeds && line.available > 0 && (
@@ -357,7 +361,10 @@ export default function CartPage() {
                               className="btn btn-sm btn-plain"
                               onClick={() => {
                                 removeItem(user.id, line.variantId);
-                                setStatusNotice(`${line.product.name} dihapus dari keranjang.`);
+                                notify.toast({
+                                  tone: 'ok',
+                                  message: `${line.product.name} dihapus dari keranjang.`,
+                                });
                               }}
                             >
                               Hapus<span className="sr-only"> {line.product.name}</span>
