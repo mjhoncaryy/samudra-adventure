@@ -8,22 +8,32 @@ import { isSafeNextPath } from '@/lib/validation/schemas';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get('code');
+  const rawType = searchParams.get('type');
   const rawNext = searchParams.get('next');
   const nextPath = isSafeNextPath(rawNext) ? rawNext : '/shop';
+
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const proto =
+    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+    request.nextUrl.protocol.replace(/:$/, '') ||
+    'http';
+  const baseOrigin = forwardedHost ? `${proto}://${forwardedHost}` : origin;
 
   if (code) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      const forwardedHost = request.headers.get('x-forwarded-host');
-      const isLocal = process.env.NODE_ENV === 'development';
-      const baseOrigin =
-        !isLocal && forwardedHost ? `https://${forwardedHost}` : origin;
-
-      return NextResponse.redirect(`${baseOrigin}${nextPath}`);
+      if (rawType === 'recovery') {
+        return NextResponse.redirect(`${baseOrigin}/profile?recovery=1`);
+      }
+      const nextQuery =
+        nextPath !== '/' && nextPath !== '/shop'
+          ? `?next=${encodeURIComponent(nextPath)}`
+          : '';
+      return NextResponse.redirect(`${baseOrigin}/auth/verified${nextQuery}`);
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  return NextResponse.redirect(`${baseOrigin}/login?error=auth_callback_failed`);
 }

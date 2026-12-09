@@ -4,6 +4,7 @@ import type { Database } from '@/types/database';
 import { getSupabaseEnv } from './env';
 
 const CUSTOMER_PREFIXES = ['/cart', '/checkout', '/orders'];
+const AUTHENTICATED_PREFIXES = ['/profile'];
 const AUTH_PATHS = new Set(['/login', '/register']);
 
 function matchesPrefix(pathname: string, prefixes: string[]): boolean {
@@ -70,9 +71,10 @@ export async function updateSession(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const isCustomerRoute = matchesPrefix(pathname, CUSTOMER_PREFIXES);
+  const isAuthenticatedRoute = matchesPrefix(pathname, AUTHENTICATED_PREFIXES);
   const isAuthRoute = AUTH_PATHS.has(pathname);
 
-  if (!user && (isCustomerRoute || isAdminRoute)) {
+  if (!user && (isCustomerRoute || isAuthenticatedRoute || isAdminRoute)) {
     const targetPath = isAdminRoute ? '/' : '/login';
     const targetSearch = isAdminRoute
       ? ''

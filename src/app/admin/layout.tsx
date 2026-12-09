@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { ThemeToggle } from '@/components/ui/ThemeSync';
+import { ProfileIconLink, confirmLogout } from '@/components/ui/SiteHeader';
 import { LoadingNotice } from '@/components/ui/Notice';
 import { useAuth } from '@/components/providers/AuthProvider';
 
@@ -22,7 +23,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [hydrated, user, router]);
 
   function handleLogout() {
-    void signOut();
+    confirmLogout(signOut);
   }
 
   const isOrders = pathname === '/admin/orders' || pathname.startsWith('/admin/orders/');
@@ -89,7 +90,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 Keluar
               </button>
             </div>
-            <ThemeToggle />
+            <div className="flex items-center gap-1.5">
+              <ProfileIconLink fullName={user.fullName} />
+              <ThemeToggle />
+            </div>
           </nav>
         </div>
       </header>

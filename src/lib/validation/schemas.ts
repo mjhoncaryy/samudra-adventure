@@ -41,6 +41,46 @@ export const registerSchema = z.object({
     .min(8, 'Password minimal 8 karakter.'),
 });
 
+export const profileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Nama lengkap minimal 2 karakter.')
+    .max(100, 'Nama lengkap maksimal 100 karakter.'),
+  phone: phoneSchema,
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().optional(),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter.'),
+    confirmPassword: z.string().min(1, 'Konfirmasi password baru wajib diisi.'),
+    requireCurrent: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.requireCurrent && (!data.currentPassword || data.currentPassword.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['currentPassword'],
+        message: 'Password saat ini wajib diisi.',
+      });
+    }
+    if (data.requireCurrent && data.currentPassword && data.newPassword === data.currentPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['newPassword'],
+        message: 'Password baru harus berbeda dari password saat ini.',
+      });
+    }
+    if (data.newPassword !== data.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['confirmPassword'],
+        message: 'Konfirmasi password tidak cocok.',
+      });
+    }
+  });
+
 export const checkoutSchema = z
   .object({
     fulfillment: z.enum(['pickup', 'delivery']),

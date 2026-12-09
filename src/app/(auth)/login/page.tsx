@@ -131,7 +131,7 @@ function LoginPageInner() {
     setResetSending(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/shop`,
+        redirectTo: `${window.location.origin}/auth/callback?type=recovery&next=/profile`,
       });
       if (error) {
         notify.toast({

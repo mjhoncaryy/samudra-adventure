@@ -78,7 +78,7 @@ function RegisterPageInner() {
             full_name: parsed.data.fullName,
             phone: parsed.data.phone,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextSafe)}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?type=signup&next=${encodeURIComponent(nextSafe)}`,
         },
       });
 

@@ -520,6 +520,9 @@ export function translateAuthError(message: string): { text: string; field?: 'em
   if (lower.includes('password') && (lower.includes('at least') || lower.includes('weak') || lower.includes('short'))) {
     return { text: 'Password terlalu lemah. Gunakan minimal 8 karakter.', field: 'password' };
   }
+  if (lower.includes('different from the old') || lower.includes('same password')) {
+    return { text: 'Password baru harus berbeda dari password saat ini.', field: 'password' };
+  }
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
     return { text: 'Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.' };
   }

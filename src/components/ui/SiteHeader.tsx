@@ -6,7 +6,60 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { selectCartItemCount, useCartStore } from '@/stores/cart';
+import { notify } from '@/stores/notify';
 import { ThemeToggle } from './ThemeSync';
+
+export function confirmLogout(onConfirm: () => Promise<void>) {
+  notify.modal({
+    tone: 'warn',
+    title: 'Keluar dari akun?',
+    message: 'Anda perlu masuk kembali untuk mengakses keranjang, pesanan, atau profil.',
+    closeLabel: 'Tidak',
+    action: {
+      label: 'Ya, keluar',
+      onClick: () => {
+        void onConfirm();
+      },
+    },
+  });
+}
+
+export function ProfileIconLink({
+  active = false,
+  fullName,
+}: {
+  active?: boolean;
+  fullName?: string;
+}) {
+  return (
+    <Link
+      href="/profile"
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border motion-safe:transition-colors shrink-0 ${
+        active
+          ? 'border-brand bg-brand-tint text-brand'
+          : 'border-line text-ink hover:border-line-strong hover:bg-surface-2'
+      }`}
+      aria-label="Profil akun"
+      aria-current={active ? 'page' : undefined}
+      title={fullName ? `Profil (${fullName})` : 'Profil akun'}
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="8" r="4" />
+        <path d="M20 21a8 8 0 0 0-16 0" />
+      </svg>
+    </Link>
+  );
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -75,14 +128,15 @@ export function SiteHeader() {
     };
   }, [menuOpen]);
 
-  async function handleLogout() {
+  function handleLogout() {
     setMenuOpen(false);
-    await signOut();
+    confirmLogout(signOut);
   }
 
   const isShop = pathname === '/shop' || pathname.startsWith('/shop/');
   const isCart = pathname === '/cart';
   const isOrders = pathname === '/orders' || pathname.startsWith('/orders/');
+  const isProfile = pathname === '/profile';
   const isLogin = pathname === '/login';
   const isRegister = pathname === '/register';
   const isAdminOrders = pathname === '/admin/orders' || pathname.startsWith('/admin/orders/');
@@ -119,7 +173,7 @@ export function SiteHeader() {
               width={505}
               height={98}
               priority
-              className="brand-img w-[112px] sm:w-[148px] md:w-[172px] h-auto"
+              className="brand-img w-[96px] min-[400px]:w-[116px] sm:w-[148px] md:w-[172px] h-auto"
             />
           </Link>
 
@@ -199,23 +253,24 @@ export function SiteHeader() {
               </>
             )}
 
-            <div className="ml-1 border-l border-line pl-2.5">
+            <div className="ml-1 flex items-center gap-1.5 border-l border-line pl-2.5">
+              {role !== 'guest' && <ProfileIconLink active={isProfile} fullName={user?.fullName} />}
               <ThemeToggle />
             </div>
           </nav>
 
-          {/* Mobile quick cart link for customer + accessible menu toggle */}
+          {/* Mobile quick links + accessible menu toggle */}
           <div className="flex md:hidden items-center gap-1 shrink-0">
             {role === 'customer' && (
               <Link
                 href="/cart"
-                className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-sm font-semibold text-ink no-underline hover:bg-surface-2 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center rounded-lg px-1.5 min-[400px]:px-2 text-[0.82rem] min-[400px]:text-sm font-semibold text-ink no-underline hover:bg-surface-2 whitespace-nowrap"
                 aria-current={isCart ? 'page' : undefined}
               >
                 Keranjang
                 {cartCount > 0 && (
                   <span
-                    className="ml-1 inline-grid min-w-[20px] h-[20px] place-items-center rounded-full bg-brand px-1 text-xs font-bold text-on-brand num"
+                    className="ml-1 inline-grid min-w-[18px] h-[18px] place-items-center rounded-full bg-brand px-1 text-[0.7rem] font-bold text-on-brand num"
                     aria-label={`${cartCount} barang`}
                   >
                     {cartCount}
@@ -223,6 +278,7 @@ export function SiteHeader() {
                 )}
               </Link>
             )}
+            {role !== 'guest' && <ProfileIconLink active={isProfile} fullName={user?.fullName} />}
             <div className="relative">
               <button
                 ref={triggerRef}
@@ -230,7 +286,7 @@ export function SiteHeader() {
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav-panel"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border-[1.5px] border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:border-brand whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border-[1.5px] border-line-strong bg-surface px-2.5 min-[400px]:px-3 text-[0.82rem] min-[400px]:text-sm font-semibold text-ink hover:border-brand whitespace-nowrap"
               >
                 Menu
                 <span
@@ -273,6 +329,9 @@ export function SiteHeader() {
                         <Link href="/orders" className={mobileLinkClass(isOrders)} aria-current={isOrders ? 'page' : undefined}>
                           Pesanan Saya
                         </Link>
+                        <Link href="/profile" className={mobileLinkClass(isProfile)} aria-current={isProfile ? 'page' : undefined}>
+                          Profil
+                        </Link>
                         <button
                           type="button"
                           onClick={handleLogout}
@@ -297,6 +356,9 @@ export function SiteHeader() {
                           aria-current={isAdminProducts ? 'page' : undefined}
                         >
                           Barang
+                        </Link>
+                        <Link href="/profile" className={mobileLinkClass(isProfile)} aria-current={isProfile ? 'page' : undefined}>
+                          Profil
                         </Link>
                         <button
                           type="button"
