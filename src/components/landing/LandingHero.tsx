@@ -11,7 +11,6 @@ export function LandingHero({ productCount }: LandingHeroProps) {
       aria-labelledby="hero-title"
       className="relative isolate flex items-start overflow-hidden border-b border-line bg-bg min-h-[calc(100dvh-64px)] md:min-h-[calc(100dvh-72px)] lg:items-center"
     >
-      {/* Subtle organic top-right tint preserving quiet brand character without visual clutter (R-07) */}
       <svg
         aria-hidden="true"
         viewBox="0 0 760 760"
@@ -35,25 +34,7 @@ export function LandingHero({ productCount }: LandingHeroProps) {
             id="hero-title"
             className="m-0 max-w-[14ch] font-head text-ink text-[clamp(2.5rem,4.6vw+0.9rem,4.9rem)] font-bold leading-[1.16] sm:leading-[1.08] tracking-[-0.03em]"
           >
-            Sewa alat{' '}
-            <span className="relative inline-block">
-              kemping
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 220 14"
-                fill="none"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute -bottom-1 left-0 h-[9px] w-full text-brand/75"
-              >
-                <path
-                  d="M3 9.5C58 3.5 152 2.5 217 8.5"
-                  stroke="currentColor"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>{' '}
-            di Bandung
+            Sewa alat kemping di Bandung
           </h1>
 
           <p className="mt-8 sm:mt-6 mb-0 text-[clamp(0.98rem,0.94rem+0.3vw,1.14rem)] leading-[1.85] sm:leading-relaxed text-muted">
@@ -67,13 +48,13 @@ export function LandingHero({ productCount }: LandingHeroProps) {
           <div className="mt-12 sm:mt-10 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
             <Link
               href="/shop"
-              className="btn btn-primary !min-h-[44px] !px-4 !py-2 !text-sm !rounded-[10px] sm:!min-h-[50px] sm:!px-[26px] sm:!py-[13px] sm:!text-base sm:!rounded-[12px]"
+              className="btn btn-primary !min-h-[44px] !px-4 !py-2 !text-sm sm:!min-h-[50px] sm:!px-[26px] sm:!py-[13px] sm:!text-base"
             >
               Lihat Katalog
             </Link>
             <a
               href="#aturan"
-              className="btn !min-h-[44px] !px-4 !py-2 !text-sm !rounded-[10px] sm:!min-h-[50px] sm:!px-[26px] sm:!py-[13px] sm:!text-base sm:!rounded-[12px]"
+              className="btn !min-h-[44px] !px-4 !py-2 !text-sm sm:!min-h-[50px] sm:!px-[26px] sm:!py-[13px] sm:!text-base"
             >
               Aturan sewa
             </a>

@@ -154,6 +154,14 @@
   --color-panel-sub: var(--panel-sub);
   --font-head: var(--font-bricolage), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
 }
 
 @layer base {
@@ -243,7 +251,7 @@
   min-height: 44px;
   padding: 10px 20px;
   border: 1.5px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 0;
   background-color: var(--surface);
   color: var(--ink);
   font-size: 0.94rem;
@@ -331,7 +339,7 @@
   min-height: 50px;
   padding: 13px 26px;
   font-size: 1rem;
-  border-radius: 12px;
+  border-radius: 0;
 }
 
 .input-control {
@@ -339,7 +347,7 @@
   min-height: 46px;
   padding: 10px 13px;
   border: 1.5px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 0;
   background-color: var(--surface);
   color: var(--ink);
   font-size: 0.98rem;

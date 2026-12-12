@@ -139,7 +139,7 @@ function VariantStockRow({
 
       {error && (
         <p role="alert" className="mt-1.5 mb-0 text-xs font-semibold text-danger">
-          Perlu diperbaiki: {error}
+          {error}
         </p>
       )}
 
@@ -339,7 +339,7 @@ function ProductEditorCard({
 
         {error && (
           <p role="alert" className="mt-2 mb-0 text-xs font-semibold text-danger">
-            Perlu diperbaiki: {error}
+            {error}
           </p>
         )}
       </div>

@@ -352,11 +352,11 @@ export function PeriodPicker({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           {error ? (
             <p role="alert" className="m-0 font-semibold text-danger">
-              Perlu diperbaiki: {error}
+              {error}
             </p>
           ) : liveValidation && !liveValidation.valid ? (
             <p role="alert" className="m-0 font-semibold text-danger">
-              Perlu diperbaiki: {liveValidation.error}
+              {liveValidation.error}
             </p>
           ) : liveValidation && liveValidation.valid && liveValidation.nights ? (
             <>

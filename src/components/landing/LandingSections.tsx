@@ -228,14 +228,13 @@ export function LandingSections({ categories, productCount }: LandingSectionsPro
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <Image
-              src="/img/beach.webp"
-              alt="Pantai berpasir putih dengan dahan cemara laut"
-              width={960}
-              height={902}
-              sizes="(max-width: 768px) 100vw, 46vw"
-              className="block w-full aspect-[16/10] object-cover object-[50%_60%]"
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <iframe
+              title={`Peta lokasi ${BASECAMP_PASIR_KOJA.name}`}
+              src="https://www.openstreetmap.org/export/embed.html?bbox=107.5747%2C-6.9318%2C107.5947%2C-6.9178&layer=mapnik&marker=-6.9248%2C107.5847"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="block h-[260px] sm:h-[300px] w-full border-0"
             />
           </div>
         </div>

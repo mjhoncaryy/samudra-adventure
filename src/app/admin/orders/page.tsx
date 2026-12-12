@@ -403,7 +403,7 @@ export default function AdminOrdersPage() {
             </table>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Menampilkan {filteredOrders.length} dari {orders.length} pesanan. Status pesanan hanya-baca (read-only) untuk MVP.
+            Menampilkan {filteredOrders.length} dari {orders.length} pesanan.
           </p>
         </>
       )}

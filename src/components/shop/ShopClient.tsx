@@ -1,6 +1,6 @@
 'use client';
 
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -25,19 +25,9 @@ import { PeriodPicker } from './PeriodPicker';
 import { ProductCard } from './ProductCard';
 import { EmptyOrErrorState, LoadingNotice } from '@/components/ui/Notice';
 import { notify } from '@/stores/notify';
-import BlurText from '@/components/reactbits/BlurText';
-import GlareHover from '@/components/reactbits/GlareHover';
-import SpotlightCard from '@/components/reactbits/SpotlightCard';
-import AnimatedContent from '@/components/reactbits/AnimatedContent';
 
 type KindFilter = 'all' | ProductKind;
 type SortOption = 'default' | 'price-asc' | 'price-desc' | 'name-asc';
-
-const spotlightStyle = {
-  '--spotlight-card-surface': 'var(--surface)',
-  '--spotlight-card-border': 'var(--line)',
-  '--spotlight-card-shadow': 'none',
-} as CSSProperties;
 
 function parsePeriodFromQuery(from: string | null, to: string | null): RentalPeriod | null {
   if (!from || !to) return null;
@@ -410,83 +400,48 @@ export function ShopClient({
       .filter((g) => g.items.length > 0);
   }, [categories, filteredProducts]);
 
-  // Real spotlight products drawn from live catalog (auto-reflect admin price changes!)
-  const promoSpeaker = catalog.find((p) => p.slug === 'speaker-portable');
-  const flagshipTent = catalog.find((p) => p.slug === 'tenda-4p-dl');
-  const showSpotlights = !hasActiveFilters && !loadError && !reloading && promoSpeaker && flagshipTent;
-
   return (
     <main id="main" className={`flex-1 ${cartSummary.count > 0 ? 'pb-28 lg:pb-20' : 'pb-20'}`}>
-      {/* 1. Compact editorial catalog banner echoing landing hero language */}
-      <div className="wrap pt-4 sm:pt-5">
-        <div className="relative isolate overflow-hidden rounded-[22px] border border-line bg-panel-scrim px-5 pt-9 pb-14 text-white sm:px-9 sm:pt-11 sm:pb-16">
-          <Image
-            src="/img/products/tenda-4p-dl-lwy4.webp"
-            alt=""
-            fill
-            priority
-            sizes="(max-width: 1200px) 100vw, 1200px"
-            className="object-cover object-[50%_58%]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(105deg, rgba(var(--panel-scrim-rgb), 0.88) 0%, rgba(var(--panel-scrim-rgb), 0.78) 55%, rgba(var(--panel-scrim-rgb), 0.74) 100%)',
-            }}
-          />
-
-          <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      {/* 1. Clean typographic catalog header + PeriodPicker */}
+      <div className="border-b border-line bg-bg">
+        <div className="wrap pt-7 pb-6 sm:pt-9 sm:pb-7">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div className="max-w-[56ch]">
-              <div className="mb-1.5 text-xs sm:text-sm font-semibold text-panel-kicker">
-                <BlurText
-                  text={`Basecamp Pasir Koja · ${catalog.length} barang dalam ${categories.length} kategori`}
-                  animateBy="words"
-                  delay={45}
-                  blur={5}
-                  distance={10}
-                  trigger="load"
-                />
-              </div>
-              <h1 className="m-0 text-[clamp(2rem,1.4rem+2.3vw,3.15rem)] text-white leading-[1.08]">
+              <h1 className="m-0 text-[clamp(1.9rem,1.4rem+2vw,2.75rem)] leading-[1.1] tracking-[-0.025em] text-ink">
                 Katalog sewa
               </h1>
-              <p className="mt-2 mb-0 text-sm sm:text-base text-panel-sub">
-                Pilih jadwal ambil dan kembali untuk melihat sisa unit per varian secara langsung.
+              <p className="mt-1.5 mb-0 text-sm sm:text-base text-muted">
+                Pilih tanggal ambil dan kembali untuk melihat sisa stok per varian.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               {hasValidPeriod && activePeriod ? (
-                <span className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-panel-dark/90 px-3.5 py-2 text-white num">
+                <span className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-ink num">
                   <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok" />
                   {formatShortDate(activePeriod.pickupDate)} - {formatShortDate(activePeriod.returnDate)} ({activeNights} malam)
                   {availLoading ? ' · Memeriksa stok...' : ''}
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-xl border border-white/25 bg-panel-scrim/80 px-3.5 py-2 text-white">
-                  Menampilkan total stok · Belum pilih tanggal
+                <span className="inline-flex items-center rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-muted">
+                  Total stok · Belum pilih tanggal
                 </span>
               )}
             </div>
           </div>
+
+          <div className="mt-5">
+            <PeriodPicker
+              value={activePeriod}
+              onApply={handleApplyPeriod}
+              onClear={handleClearPeriod}
+            />
+          </div>
         </div>
       </div>
 
-      {/* 2. Floating PeriodPicker bridging banner onto clean white page ground */}
-      <div className="wrap relative z-[25] -mt-8 sm:-mt-9">
-        <div className="rounded-2xl" style={{ boxShadow: 'var(--shadow)' }}>
-          <PeriodPicker
-            value={activePeriod}
-            onApply={handleApplyPeriod}
-            onClear={handleClearPeriod}
-          />
-        </div>
-      </div>
-
-      {/* 3. Mobile & Tablet (< lg) sticky visual category thumbnail strip + search */}
-      <div className="lg:hidden sticky top-[64px] md:top-[72px] z-20 mt-5 border-y border-line bg-bg">
+      {/* 2. Mobile & Tablet (< lg) sticky category strip + search */}
+      <div className="lg:hidden sticky top-[64px] md:top-[72px] z-20 border-b border-line bg-bg">
         <div className="wrap grid gap-2.5 py-3">
           <nav aria-label="Filter kategori (ponsel)" className="overflow-x-auto pb-0.5">
             <ul className="m-0 flex list-none gap-2 p-0">
@@ -751,119 +706,6 @@ export function ShopClient({
 
         {/* Main catalog content column */}
         <div className="min-w-0 grid gap-8">
-          {/* Two editorial real-catalog spotlight cards when browsing unfiltered Semua */}
-          {showSpotlights && (
-            <AnimatedContent
-              trigger="mount"
-              distance={16}
-              duration={0.5}
-              stagger={0.08}
-              className="grid gap-4 md:grid-cols-2"
-            >
-              {/* Promo highlight: Speaker Portable (live from catalog) */}
-              <GlareHover
-                width="100%"
-                height="100%"
-                borderRadius="18px"
-                borderColor="var(--line)"
-                glareColor="var(--hero-accent)"
-                glareOpacity={0.32}
-                glareAngle={-36}
-                glareSize={36}
-                className="!grid !place-items-stretch w-full"
-              >
-                <Link
-                  href={`/shop/${promoSpeaker.slug}${detailQuery}`}
-                  className="group grid grid-cols-[84px_minmax(0,1fr)] sm:grid-cols-[108px_minmax(0,1fr)] items-center gap-3.5 sm:gap-4 rounded-[18px] bg-panel-dark p-3.5 sm:p-4 text-white no-underline"
-                >
-                  <div className="h-[84px] w-[84px] sm:h-[108px] sm:w-[108px] overflow-hidden rounded-xl bg-white/10">
-                    <Image
-                      src={promoSpeaker.imagePath}
-                      alt={promoSpeaker.name}
-                      width={240}
-                      height={240}
-                      sizes="108px"
-                      className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="inline-block rounded-md bg-white/12 px-2 py-0.5 text-[0.72rem] font-bold text-panel-kicker">
-                      {promoSpeaker.compareAtPrice && promoSpeaker.compareAtPrice > promoSpeaker.price
-                        ? `Hemat ${formatRupiah(promoSpeaker.compareAtPrice - promoSpeaker.price)}`
-                        : 'Pilihan hiburan'}
-                    </span>
-                    <p className="mt-1.5 mb-0.5 font-head text-lg font-bold text-white leading-tight">
-                      {promoSpeaker.name}
-                    </p>
-                    <p className="m-0 text-xs text-panel-sub line-clamp-1">
-                      {promoSpeaker.shortSpec}
-                    </p>
-                    <p className="mt-2 mb-0 font-head text-base font-bold text-white num">
-                      {promoSpeaker.compareAtPrice !== null && (
-                        <s className="mr-1.5 font-body text-xs font-normal text-panel-kicker">
-                          {formatRupiah(promoSpeaker.compareAtPrice)}
-                        </s>
-                      )}
-                      {formatRupiah(promoSpeaker.price)}
-                      <span className="font-body text-xs font-normal text-panel-sub"> / malam</span>
-                    </p>
-                  </div>
-                </Link>
-              </GlareHover>
-
-              {/* Multi-variant flagship highlight: Tenda 4P Double Layer */}
-              <SpotlightCard
-                theme="light"
-                spotlightColor="var(--brand)"
-                intensity={0.26}
-                borderGlow={0.8}
-                spotlightSize={260}
-                flare={false}
-                className="!rounded-[18px] !p-0"
-                style={spotlightStyle}
-              >
-                <Link
-                  href={`/shop/${flagshipTent.slug}${detailQuery}`}
-                  className="group grid h-full grid-cols-[84px_minmax(0,1fr)] sm:grid-cols-[108px_minmax(0,1fr)] items-center gap-3.5 sm:gap-4 p-3.5 sm:p-4 text-ink no-underline"
-                >
-                  <div className="grid h-[84px] w-[84px] sm:h-[108px] sm:w-[108px] grid-cols-2 gap-1 overflow-hidden rounded-xl bg-surface-2">
-                    <Image
-                      src="/img/products/tenda-4p-dl.webp"
-                      alt="Tendaki Borneo 4"
-                      width={160}
-                      height={240}
-                      sizes="54px"
-                      className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105"
-                    />
-                    <Image
-                      src="/img/products/tenda-4p-dl-lwy4.webp"
-                      alt="Compass LWY 4"
-                      width={160}
-                      height={240}
-                      sizes="54px"
-                      className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="inline-block rounded-md bg-brand-tint px-2 py-0.5 text-[0.72rem] font-bold text-brand">
-                      2 pilihan model
-                    </span>
-                    <p className="mt-1.5 mb-0.5 font-head text-lg font-bold text-ink leading-tight group-hover:text-brand">
-                      {flagshipTent.name}
-                    </p>
-                    <p className="m-0 text-xs text-muted line-clamp-1">
-                      Tendaki Borneo 4 &amp; Compass LWY 4
-                    </p>
-                    <p className="mt-2 mb-0 font-head text-base font-bold text-brand num">
-                      {formatRupiah(flagshipTent.price)}
-                      <span className="font-body text-xs font-normal text-muted"> / malam</span>
-                    </p>
-                  </div>
-                </Link>
-              </SpotlightCard>
-            </AnimatedContent>
-          )}
-
           {/* Result count & sort bar (desktop) + quick mobile filter pills */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
             <div className="flex flex-wrap items-center gap-2 text-sm">

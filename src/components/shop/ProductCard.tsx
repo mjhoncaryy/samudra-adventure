@@ -67,10 +67,6 @@ export function ProductCard({
       ? product.compareAtPrice - product.price
       : null;
 
-  const variantCountLabel = hasMultipleVariants
-    ? `${product.variants.length} ${(product.variantLabel ?? 'varian').toLowerCase()}`
-    : null;
-
   const showSubtotalPreview = hasValidPeriod && !isOut && remainingCanAdd > 0 && (nights > 1 || clampedQty > 1);
   const previewSubtotal = calculateLineTotal(product.kind, product.price, clampedQty, nights);
 
@@ -105,14 +101,14 @@ export function ProductCard({
 
   return (
     <article
-      className={`card-interactive group grid grid-cols-[106px_minmax(0,1fr)] items-start rounded-2xl border border-line bg-surface overflow-hidden sm:flex sm:flex-col ${
+      className={`card-interactive group grid grid-cols-[106px_minmax(0,1fr)] items-start rounded-xl border border-line bg-surface overflow-hidden sm:flex sm:flex-col ${
         isOut ? 'opacity-80' : ''
       }`}
     >
       {/* Image stage */}
       <Link
         href={detailHref}
-        className="relative block m-3 mr-0 rounded-xl overflow-hidden bg-surface-2 sm:m-0 sm:w-full sm:rounded-none"
+        className="relative block m-3 mr-0 rounded-lg overflow-hidden bg-surface-2 sm:m-0 sm:w-full sm:rounded-none"
       >
         <Image
           src={displayImage}
@@ -120,58 +116,45 @@ export function ProductCard({
           width={560}
           height={560}
           sizes="(max-width: 640px) 96px, (max-width: 1280px) 42vw, 25vw"
-          className={`h-[96px] w-[96px] sm:h-auto sm:w-full aspect-square sm:aspect-[4/3] object-cover motion-safe:transition-transform motion-safe:duration-500 ${
-            isOut ? 'grayscale-[40%]' : 'group-hover:scale-[1.06]'
+          className={`h-[96px] w-[96px] sm:h-auto sm:w-full aspect-square sm:aspect-[4/3] object-cover ${
+            isOut ? 'grayscale-[40%]' : ''
           }`}
         />
 
-        {/* Desktop top-left functional labels (promo savings or sale item) */}
-        <div className="hidden sm:flex flex-wrap gap-1.5 absolute left-3 top-3 pointer-events-none">
-          {savings !== null && (
-            <span className="rounded-lg bg-brand px-2.5 py-1 text-[0.72rem] font-bold text-on-brand num shadow-xs">
-              Hemat {formatRupiah(savings)}
-            </span>
-          )}
-          {isSale && (
-            <span className="rounded-lg bg-warn-bg border border-warn-ink/20 px-2.5 py-1 text-[0.72rem] font-bold text-warn-ink shadow-xs">
-              Beli baru
-            </span>
-          )}
-        </div>
-
-        {/* Desktop bottom-left solid-background stock chip for high readability over photos (R-25) */}
-        <div className="hidden sm:flex items-center justify-between gap-2 absolute inset-x-3 bottom-3 pointer-events-none">
-          <span className="rounded-lg border border-line bg-surface px-2.5 py-1 shadow-xs">
-            <StockIndicator available={activeAvailable} hasDates={hasValidPeriod} isSale={isSale} />
-          </span>
-          {variantCountLabel && (
-            <span className="rounded-lg border border-line bg-surface px-2 py-1 text-[0.72rem] font-semibold text-ink shadow-xs num">
-              {variantCountLabel}
-            </span>
-          )}
-        </div>
+        {(isSale || savings !== null) && (
+          <div className="hidden sm:flex gap-1.5 absolute left-2.5 top-2.5 pointer-events-none">
+            {isSale ? (
+              <span className="rounded-md bg-warn-bg border border-warn-ink/20 px-2 py-0.5 text-[0.72rem] font-bold text-warn-ink">
+                Beli baru
+              </span>
+            ) : (
+              savings !== null && (
+                <span className="rounded-md bg-brand px-2 py-0.5 text-[0.72rem] font-bold text-on-brand num">
+                  Hemat {formatRupiah(savings)}
+                </span>
+              )
+            )}
+          </div>
+        )}
       </Link>
 
       {/* Card body */}
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4 sm:pt-3.5 min-w-0 w-full">
-        {/* Mobile inline status tags */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
-          {isSale && (
-            <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[0.7rem] font-bold text-warn-ink">
-              Beli (tidak dikembalikan)
-            </span>
-          )}
-          {savings !== null && (
-            <span className="rounded-md bg-brand px-2 py-0.5 text-[0.7rem] font-bold text-on-brand num">
-              Hemat {formatRupiah(savings)}
-            </span>
-          )}
-          {variantCountLabel && (
-            <span className="rounded-md bg-surface-2 border border-line px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted num">
-              {variantCountLabel}
-            </span>
-          )}
-        </div>
+        {(isSale || savings !== null) && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
+            {isSale ? (
+              <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[0.7rem] font-bold text-warn-ink">
+                Beli baru
+              </span>
+            ) : (
+              savings !== null && (
+                <span className="rounded-md bg-brand px-2 py-0.5 text-[0.7rem] font-bold text-on-brand num">
+                  Hemat {formatRupiah(savings)}
+                </span>
+              )
+            )}
+          </div>
+        )}
 
         <div className="flex items-start justify-between gap-2">
           <h3 className="m-0 font-head text-[1.06rem] sm:text-[1.1rem] font-bold leading-snug">
@@ -184,7 +167,7 @@ export function ProductCard({
           </h3>
           {inCartQty > 0 && (
             <span
-              className="shrink-0 rounded-full bg-brand-tint border border-brand/25 px-2 py-0.5 text-[0.7rem] font-bold text-brand num"
+              className="shrink-0 rounded-md bg-brand-tint px-2 py-0.5 text-[0.72rem] font-bold text-brand num"
               title={`${inCartQty} unit di keranjang`}
             >
               {inCartQty} di tas
@@ -196,7 +179,7 @@ export function ProductCard({
           {product.shortSpec}
         </p>
 
-        {/* Price block */}
+        {/* Price & stock block */}
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t border-line pt-2.5">
           <p className="m-0 font-head text-[1.15rem] font-bold num text-ink">
             {product.compareAtPrice !== null && (
@@ -213,9 +196,7 @@ export function ProductCard({
               {isSale ? '/ beli' : product.priceNote ? `/ ${product.priceNote} / malam` : '/ malam'}
             </span>
           </p>
-          <span className="sm:hidden">
-            <StockIndicator available={activeAvailable} hasDates={hasValidPeriod} isSale={isSale} />
-          </span>
+          <StockIndicator available={activeAvailable} hasDates={hasValidPeriod} isSale={isSale} />
         </div>
 
         {showSubtotalPreview && (

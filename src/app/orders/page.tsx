@@ -55,10 +55,7 @@ export default function OrdersHistoryPage() {
     <>
       <SiteHeader />
       <main id="main" className="wrap flex-1 py-8 pb-16">
-        <h1 className="mb-2 text-[clamp(2rem,1.4rem+2vw,2.75rem)]">Pesanan saya</h1>
-        <p className="mb-6 text-sm text-muted">
-          Diurutkan dari pesanan terbaru. Klik nomor pesanan untuk melihat detail.
-        </p>
+        <h1 className="mb-6 text-[clamp(2rem,1.4rem+2vw,2.75rem)]">Pesanan saya</h1>
 
         {!hydrated || !user || user.role === 'admin' || loading ? (
           <LoadingNotice message="Memuat riwayat pesanan..." />
@@ -113,9 +110,6 @@ export default function OrdersHistoryPage() {
                         >
                           {order.orderNumber}
                         </Link>
-                        {order.isExample && (
-                          <span className="block text-xs text-muted">Contoh demo</span>
-                        )}
                       </td>
                       <td data-label="Ambil">{formatJakartaDateTime(order.pickupAt, true)}</td>
                       <td data-label="Kembali">

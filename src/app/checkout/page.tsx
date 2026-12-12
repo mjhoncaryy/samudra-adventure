@@ -42,7 +42,6 @@ const QUICK_PIN_PRESETS = [
   { label: 'Alun-Alun Bandung (~3 km)', lat: -6.9218, lng: 107.6071 },
   { label: 'Dago / ITB (~6 km)', lat: -6.8915, lng: 107.6107 },
   { label: 'Lembang (~19 km)', lat: -6.8119, lng: 107.6177 },
-  { label: 'Uji luar radius (> 25 km)', lat: -6.68, lng: 107.45 },
 ] as const;
 
 export default function CheckoutPage() {
@@ -422,7 +421,7 @@ export default function CheckoutPage() {
                         />
                         {fieldErrors.deliveryAddress && (
                           <span className="text-xs font-semibold text-danger">
-                            Perlu diperbaiki: {fieldErrors.deliveryAddress}
+                            {fieldErrors.deliveryAddress}
                           </span>
                         )}
                       </div>
@@ -453,7 +452,7 @@ export default function CheckoutPage() {
                           }}
                         />
 
-                        {/* Keyboard-accessible pin alternatives & coordinate inputs (R-32) */}
+                        {/* Keyboard-accessible quick Bandung area shortcuts */}
                         <div className="flex flex-wrap gap-2 pt-1">
                           {QUICK_PIN_PRESETS.map((preset) => (
                             <button
@@ -471,40 +470,9 @@ export default function CheckoutPage() {
                           ))}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 pt-1">
-                          <label className="grid gap-1 text-xs font-semibold text-muted">
-                            <span>Latitude</span>
-                            <input
-                              type="number"
-                              step="0.0001"
-                              placeholder="-6.9218"
-                              value={deliveryLat ?? ''}
-                              onChange={(e) => {
-                                const v = Number.parseFloat(e.target.value);
-                                setDeliveryLat(Number.isFinite(v) ? v : null);
-                              }}
-                              className="input-control text-sm !min-h-[44px]"
-                            />
-                          </label>
-                          <label className="grid gap-1 text-xs font-semibold text-muted">
-                            <span>Longitude</span>
-                            <input
-                              type="number"
-                              step="0.0001"
-                              placeholder="107.6071"
-                              value={deliveryLng ?? ''}
-                              onChange={(e) => {
-                                const v = Number.parseFloat(e.target.value);
-                                setDeliveryLng(Number.isFinite(v) ? v : null);
-                              }}
-                              className="input-control text-sm !min-h-[44px]"
-                            />
-                          </label>
-                        </div>
-
                         {fieldErrors.deliveryLat && (
                           <span role="alert" className="text-xs font-semibold text-danger">
-                            Perlu diperbaiki: {fieldErrors.deliveryLat}
+                            {fieldErrors.deliveryLat}
                           </span>
                         )}
                       </div>
@@ -562,7 +530,7 @@ export default function CheckoutPage() {
                     />
                     {fieldErrors.customerName && (
                       <span className="text-xs font-semibold text-danger">
-                        Perlu diperbaiki: {fieldErrors.customerName}
+                        {fieldErrors.customerName}
                       </span>
                     )}
                   </div>
@@ -585,7 +553,7 @@ export default function CheckoutPage() {
                     />
                     {fieldErrors.customerPhone && (
                       <span className="text-xs font-semibold text-danger">
-                        Perlu diperbaiki: {fieldErrors.customerPhone}
+                        {fieldErrors.customerPhone}
                       </span>
                     )}
                   </div>
@@ -691,7 +659,7 @@ export default function CheckoutPage() {
                     </p>
                     {fieldErrors.termsAccepted && (
                       <p role="alert" className="mt-2 mb-0 text-xs font-semibold text-danger">
-                        Perlu diperbaiki: {fieldErrors.termsAccepted}
+                        {fieldErrors.termsAccepted}
                       </p>
                     )}
                   </div>

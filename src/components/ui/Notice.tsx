@@ -48,27 +48,27 @@ export function StatusBadge({
   if (status === 'paid') {
     const label = paymentPlan === 'deposit' ? 'Dibayar (DP)' : paymentPlan === 'full' ? 'Dibayar (Lunas)' : 'Dibayar';
     return (
-      <span className="inline-flex items-center rounded-full border-[1.5px] border-ok px-2.5 py-0.5 text-[0.8rem] font-bold text-ok whitespace-nowrap">
+      <span className="inline-flex items-center border-[1.5px] border-ok px-2.5 py-0.5 text-[0.8rem] font-bold text-ok whitespace-nowrap">
         {label}
       </span>
     );
   }
   if (status === 'pending_payment') {
     return (
-      <span className="inline-flex items-center rounded-full border-[1.5px] border-warn-ink px-2.5 py-0.5 text-[0.8rem] font-bold text-warn-ink whitespace-nowrap">
+      <span className="inline-flex items-center border-[1.5px] border-warn-ink px-2.5 py-0.5 text-[0.8rem] font-bold text-warn-ink whitespace-nowrap">
         Menunggu pembayaran
       </span>
     );
   }
   if (status === 'cancelled') {
     return (
-      <span className="inline-flex items-center rounded-full border-[1.5px] border-danger px-2.5 py-0.5 text-[0.8rem] font-bold text-danger whitespace-nowrap">
+      <span className="inline-flex items-center border-[1.5px] border-danger px-2.5 py-0.5 text-[0.8rem] font-bold text-danger whitespace-nowrap">
         Dibatalkan
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-full border-[1.5px] border-muted px-2.5 py-0.5 text-[0.8rem] font-bold text-muted whitespace-nowrap">
+    <span className="inline-flex items-center border-[1.5px] border-muted px-2.5 py-0.5 text-[0.8rem] font-bold text-muted whitespace-nowrap">
       Kedaluwarsa
     </span>
   );

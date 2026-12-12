@@ -64,7 +64,6 @@ export function ProfileIconLink({
 export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -78,27 +77,11 @@ export function SiteHeader() {
     setMenuOpen(false);
   }, [pathname]);
 
-  // Subtle 2px scroll-progress bar along the bottom border of the sticky header (MOTION 2).
   useEffect(() => {
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const top = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setScrolled(top > 12);
-      setScrollProgress(docHeight > 80 ? Math.min(1, Math.max(0, top / docHeight)) : 0);
-    };
-    const onScroll = () => {
-      if (!raf) raf = window.requestAnimationFrame(update);
-    };
+    const update = () => setScrolled(window.scrollY > 12);
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (raf) window.cancelAnimationFrame(raf);
-    };
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
   }, [pathname]);
 
   useEffect(() => {
@@ -145,7 +128,7 @@ export function SiteHeader() {
   const navLinkClass = (active: boolean) =>
     `relative inline-flex min-h-[44px] items-center px-3.5 text-[0.94rem] font-semibold no-underline whitespace-nowrap rounded-lg ${
       active
-        ? 'text-brand bg-brand-tint after:absolute after:inset-x-3 after:bottom-1 after:h-[2px] after:rounded-full after:bg-brand'
+        ? 'text-brand bg-brand-tint after:absolute after:inset-x-3 after:bottom-1 after:h-[2px] after:bg-brand'
         : 'text-ink hover:bg-surface-2 hover:text-brand'
     }`;
 
@@ -286,7 +269,7 @@ export function SiteHeader() {
                 onClick={() => setMenuOpen((o) => !o)}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav-panel"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border-[1.5px] border-line-strong bg-surface px-2.5 min-[400px]:px-3 text-[0.82rem] min-[400px]:text-sm font-semibold text-ink hover:border-brand whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-none border-[1.5px] border-line-strong bg-surface px-2.5 min-[400px]:px-3 text-[0.82rem] min-[400px]:text-sm font-semibold text-ink hover:border-brand whitespace-nowrap"
               >
                 Menu
                 <span
@@ -379,16 +362,6 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Reading progress indicator bar */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[2px] origin-left bg-brand"
-          style={{
-            transform: `scaleX(${scrollProgress})`,
-            opacity: scrollProgress > 0.01 ? 1 : 0,
-            transition: 'opacity 0.2s ease',
-          }}
-        />
       </header>
     </>
   );

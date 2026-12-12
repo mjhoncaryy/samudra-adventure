@@ -11,7 +11,6 @@ import { EmptyOrErrorState, LoadingNotice } from '@/components/ui/Notice';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { PeriodPicker } from '@/components/shop/PeriodPicker';
 import { StepProgress } from '@/components/ui/StepProgress';
-import AnimatedContent from '@/components/reactbits/AnimatedContent';
 import { findVariantWithProduct } from '@/lib/data/catalog';
 import { formatHourSlot } from '@/lib/rental/config';
 import { formatJakartaDate, toJakartaIso, validateRentalPeriod } from '@/lib/rental/nights';
@@ -235,7 +234,7 @@ export default function CartPage() {
             />
           </div>
         ) : (
-          <AnimatedContent trigger="mount" distance={14} duration={0.4} className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_370px]">
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_370px]">
             <div className="min-w-0">
               <StepProgress current={1} />
 
@@ -328,7 +327,6 @@ export default function CartPage() {
 
                           {line.exceeds && (
                             <p role="alert" className="mt-1.5 mb-0 text-xs font-semibold text-danger">
-                              Perlu diperbaiki:{' '}
                               {line.available <= 0
                                 ? 'Barang ini habis untuk tanggal yang dipilih. Hapus atau ganti tanggal.'
                                 : `Tersisa ${line.available} unit, di keranjang ada ${line.quantity}. Kurangi jumlahnya.`}
@@ -424,7 +422,7 @@ export default function CartPage() {
                 </button>
               )}
             </aside>
-          </AnimatedContent>
+          </div>
         )}
       </main>
       <SiteFooter />

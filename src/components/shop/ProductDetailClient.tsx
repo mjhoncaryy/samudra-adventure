@@ -22,7 +22,6 @@ import { notify } from '@/stores/notify';
 import { Notice, StockIndicator } from '@/components/ui/Notice';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { PeriodPicker } from './PeriodPicker';
-import AnimatedContent from '@/components/reactbits/AnimatedContent';
 
 export function ProductDetailClient({ initialProduct }: { initialProduct: Product }) {
   const router = useRouter();
@@ -203,7 +202,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
         </ol>
       </nav>
 
-      <AnimatedContent trigger="mount" distance={16} duration={0.45} className="wrap grid items-start gap-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
+      <div className="wrap grid items-start gap-8 pt-6 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
         {/* Product images: interactive clickable multi-variant gallery */}
         {variantImages.length > 1 ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -232,7 +231,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
                       height={560}
                       priority={idx === 0}
                       sizes="(max-width: 640px) 100vw, 26vw"
-                      className="w-full aspect-square object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]"
+                      className="w-full aspect-square object-cover"
                     />
                   </div>
                   <span className="flex items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-ink">
@@ -252,7 +251,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
               height={560}
               priority
               sizes="(max-width: 1024px) 100vw, 48vw"
-              className="w-full aspect-square object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.04]"
+              className="w-full aspect-square object-cover"
             />
           </figure>
         )}
@@ -260,7 +259,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
         <div className="grid gap-5">
           <div>
             {isSale && (
-              <span className="mb-2 inline-block rounded bg-warn-bg px-2.5 py-0.5 text-xs font-bold text-warn-ink">
+              <span className="mb-2 inline-block bg-warn-bg px-2.5 py-0.5 text-xs font-bold text-warn-ink">
                 Barang beli (tidak disewakan)
               </span>
             )}
@@ -453,7 +452,7 @@ export function ProductDetailClient({ initialProduct }: { initialProduct: Produc
             </Link>
           </p>
         </div>
-      </AnimatedContent>
+      </div>
     </main>
   );
 }
