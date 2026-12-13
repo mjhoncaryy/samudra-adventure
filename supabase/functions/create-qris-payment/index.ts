@@ -1,19 +1,51 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://samudra-adventure.web.id',
+  'https://www.samudra-adventure.web.id',
+  'https://samudra-adventure.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:3006',
+  'http://127.0.0.1:3006',
+];
 
+const SYNC_COOLDOWN_MS = 5000;
+const MAX_BODY_BYTES = 4096;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+function getAllowedOrigins(): Set<string> {
+  const extra = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
+
+function buildCorsHeaders(origin: string | null, allowed: Set<string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  };
+  if (origin && allowed.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(
+  body: Record<string, unknown>,
+  status: number,
+  corsHeaders: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...corsHeaders,
       'Content-Type': 'application/json',
     },
   });
@@ -66,12 +98,40 @@ function extractQrUrl(actions?: MidtransAction[]): string | null {
 }
 
 Deno.serve(async (req: Request) => {
+  const allowedOrigins = getAllowedOrigins();
+  const origin = req.headers.get('Origin');
+  const corsHeaders = buildCorsHeaders(origin, allowedOrigins);
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    if (origin && !allowedOrigins.has(origin)) {
+      return new Response(null, { status: 403, headers: corsHeaders });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (origin && !allowedOrigins.has(origin)) {
+    return jsonResponse(
+      { code: 'FORBIDDEN_ORIGIN', error: 'Origin permintaan tidak diizinkan.' },
+      403,
+      corsHeaders,
+    );
   }
 
   if (req.method !== 'POST') {
-    return jsonResponse({ code: 'METHOD_NOT_ALLOWED', error: 'Metode tidak diizinkan.' }, 405);
+    return jsonResponse(
+      { code: 'METHOD_NOT_ALLOWED', error: 'Metode tidak diizinkan.' },
+      405,
+      corsHeaders,
+    );
+  }
+
+  const contentLength = Number(req.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return jsonResponse(
+      { code: 'PAYLOAD_TOO_LARGE', error: 'Ukuran permintaan terlalu besar.' },
+      413,
+      corsHeaders,
+    );
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -81,16 +141,28 @@ Deno.serve(async (req: Request) => {
   const isSandbox = !isProduction;
 
   if (!supabaseUrl || !serviceRoleKey) {
-    return jsonResponse({ code: 'SERVER_CONFIG', error: 'Konfigurasi server Supabase belum lengkap.' }, 500);
+    return jsonResponse(
+      { code: 'SERVER_CONFIG', error: 'Konfigurasi server belum lengkap.' },
+      500,
+      corsHeaders,
+    );
   }
   if (!midtransServerKey) {
-    return jsonResponse({ code: 'GATEWAY_CONFIG', error: 'MIDTRANS_SERVER_KEY belum diatur di Edge Function Secrets.' }, 500);
+    return jsonResponse(
+      { code: 'GATEWAY_CONFIG', error: 'Konfigurasi payment gateway belum lengkap.' },
+      500,
+      corsHeaders,
+    );
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
-    return jsonResponse({ code: 'UNAUTHENTICATED', error: 'Sesi Anda telah berakhir. Silakan masuk kembali.' }, 401);
+    return jsonResponse(
+      { code: 'UNAUTHENTICATED', error: 'Sesi Anda telah berakhir. Silakan masuk kembali.' },
+      401,
+      corsHeaders,
+    );
   }
 
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
@@ -103,21 +175,41 @@ Deno.serve(async (req: Request) => {
   } = await supabaseAdmin.auth.getUser(token);
 
   if (authError || !user) {
-    return jsonResponse({ code: 'UNAUTHENTICATED', error: 'Sesi tidak valid. Silakan masuk kembali.' }, 401);
+    return jsonResponse(
+      { code: 'UNAUTHENTICATED', error: 'Sesi tidak valid. Silakan masuk kembali.' },
+      401,
+      corsHeaders,
+    );
   }
 
   let body: { orderId?: string; mode?: 'create' | 'sync' };
   try {
-    body = await req.json();
+    const raw = await req.text();
+    if (raw.length > MAX_BODY_BYTES) {
+      return jsonResponse(
+        { code: 'PAYLOAD_TOO_LARGE', error: 'Ukuran permintaan terlalu besar.' },
+        413,
+        corsHeaders,
+      );
+    }
+    body = JSON.parse(raw);
   } catch {
-    return jsonResponse({ code: 'INVALID_BODY', error: 'Format permintaan tidak valid.' }, 400);
+    return jsonResponse(
+      { code: 'INVALID_BODY', error: 'Format permintaan tidak valid.' },
+      400,
+      corsHeaders,
+    );
   }
 
   const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
   const mode = body.mode === 'sync' ? 'sync' : 'create';
 
   if (!UUID_RE.test(orderId)) {
-    return jsonResponse({ code: 'INVALID_ORDER', error: 'ID pesanan tidak valid.' }, 400);
+    return jsonResponse(
+      { code: 'INVALID_ORDER', error: 'ID pesanan tidak valid.' },
+      400,
+      corsHeaders,
+    );
   }
 
   const { data: order, error: orderError } = await supabaseAdmin
@@ -127,21 +219,30 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (orderError) {
-    return jsonResponse({ code: 'DB_ERROR', error: 'Gagal membaca data pesanan.' }, 500);
+    return jsonResponse(
+      { code: 'DB_ERROR', error: 'Gagal membaca data pesanan.' },
+      500,
+      corsHeaders,
+    );
   }
 
   if (!order || order.user_id !== user.id) {
-    return jsonResponse({ code: 'ORDER_NOT_FOUND', error: 'Pesanan tidak ditemukan atau bukan milik akun Anda.' }, 404);
+    return jsonResponse(
+      { code: 'ORDER_NOT_FOUND', error: 'Pesanan tidak ditemukan atau bukan milik akun Anda.' },
+      404,
+      corsHeaders,
+    );
   }
 
   if (order.status === 'paid') {
-    return jsonResponse({ status: 'paid', orderId: order.id, isSandbox });
+    return jsonResponse({ status: 'paid', orderId: order.id, isSandbox }, 200, corsHeaders);
   }
 
   if (order.status === 'expired') {
     return jsonResponse(
       { code: 'ORDER_EXPIRED', status: 'expired', error: 'Waktu pembayaran 15 menit sudah habis.', isSandbox },
       409,
+      corsHeaders,
     );
   }
 
@@ -149,12 +250,13 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(
       { code: 'ORDER_NOT_PAYABLE', status: 'failed', error: 'Pesanan ini tidak dapat dibayar.', isSandbox },
       409,
+      corsHeaders,
     );
   }
 
   const { data: existingPayment } = await supabaseAdmin
     .from('payments')
-    .select('id, provider, method, amount, status, reference, gateway_order_id, qr_url, qr_string, acquirer, expires_at')
+    .select('id, provider, method, amount, status, reference, gateway_order_id, qr_url, qr_string, acquirer, expires_at, updated_at')
     .eq('order_id', order.id)
     .maybeSingle();
 
@@ -178,7 +280,11 @@ Deno.serve(async (req: Request) => {
     if (txStatus === 'settlement' || (txStatus === 'capture' && statusData.fraud_status !== 'deny' && statusData.fraud_status !== 'challenge')) {
       const settledAmount = Math.round(Number(statusData.gross_amount ?? order!.amount_due_now));
       if (settledAmount !== order!.amount_due_now) {
-        return jsonResponse({ code: 'AMOUNT_MISMATCH', error: 'Nominal dari payment gateway tidak cocok.' }, 409);
+        return jsonResponse(
+          { code: 'AMOUNT_MISMATCH', error: 'Nominal dari payment gateway tidak cocok.' },
+          409,
+          corsHeaders,
+        );
       }
 
       const { error: confirmErr } = await supabaseAdmin.rpc('confirm_gateway_payment', {
@@ -193,10 +299,14 @@ Deno.serve(async (req: Request) => {
 
       if (confirmErr) {
         console.error('confirm_gateway_payment failed:', confirmErr.message);
-        return jsonResponse({ code: 'CONFIRM_ERROR', error: 'Gagal mencatat pembayaran yang sudah berhasil.' }, 500);
+        return jsonResponse(
+          { code: 'CONFIRM_ERROR', error: 'Gagal mencatat pembayaran yang sudah berhasil.' },
+          500,
+          corsHeaders,
+        );
       }
 
-      return jsonResponse({ status: 'paid', orderId: order!.id, isSandbox });
+      return jsonResponse({ status: 'paid', orderId: order!.id, isSandbox }, 200, corsHeaders);
     }
 
     if (txStatus === 'expire') {
@@ -206,12 +316,16 @@ Deno.serve(async (req: Request) => {
         p_order_status: 'expired',
         p_reference: statusData.transaction_id ?? null,
       });
-      return jsonResponse({
-        status: 'expired',
-        code: 'ORDER_EXPIRED',
-        error: 'Waktu pembayaran QRIS sudah habis.',
-        isSandbox,
-      });
+      return jsonResponse(
+        {
+          status: 'expired',
+          code: 'ORDER_EXPIRED',
+          error: 'Waktu pembayaran QRIS sudah habis.',
+          isSandbox,
+        },
+        200,
+        corsHeaders,
+      );
     }
 
     if (txStatus === 'cancel' || txStatus === 'deny' || txStatus === 'failure') {
@@ -221,27 +335,42 @@ Deno.serve(async (req: Request) => {
         p_order_status: 'cancelled',
         p_reference: statusData.transaction_id ?? null,
       });
-      return jsonResponse({
-        status: 'failed',
-        code: 'PAYMENT_FAILED',
-        error: 'Pembayaran QRIS dibatalkan atau ditolak.',
-        isSandbox,
-      });
+      return jsonResponse(
+        {
+          status: 'failed',
+          code: 'PAYMENT_FAILED',
+          error: 'Pembayaran QRIS dibatalkan atau ditolak.',
+          isSandbox,
+        },
+        200,
+        corsHeaders,
+      );
     }
 
-    return jsonResponse({
-      status: 'pending',
-      orderId: order!.id,
-      provider: existingPayment?.provider ?? providerName,
-      reference: existingPayment?.reference ?? statusData.transaction_id ?? null,
-      gatewayOrderId,
-      qrUrl: existingPayment?.qr_url ?? null,
-      qrString: existingPayment?.qr_string ?? null,
-      acquirer: existingPayment?.acquirer ?? statusData.acquirer ?? 'gopay',
-      amount: order!.amount_due_now,
-      expiresAt: existingPayment?.expires_at ?? order!.expires_at,
-      isSandbox,
-    });
+    if (existingPayment?.id) {
+      await supabaseAdmin
+        .from('payments')
+        .update({ updated_at: new Date().toISOString() })
+        .eq('id', existingPayment.id);
+    }
+
+    return jsonResponse(
+      {
+        status: 'pending',
+        orderId: order!.id,
+        provider: existingPayment?.provider ?? providerName,
+        reference: existingPayment?.reference ?? statusData.transaction_id ?? null,
+        gatewayOrderId,
+        qrUrl: existingPayment?.qr_url ?? null,
+        qrString: existingPayment?.qr_string ?? null,
+        acquirer: existingPayment?.acquirer ?? statusData.acquirer ?? 'gopay',
+        amount: order!.amount_due_now,
+        expiresAt: existingPayment?.expires_at ?? order!.expires_at,
+        isSandbox,
+      },
+      200,
+      corsHeaders,
+    );
   }
 
   if (mode === 'sync') {
@@ -249,10 +378,43 @@ Deno.serve(async (req: Request) => {
     if (!existingPayment) {
       const remainingMs = Date.parse(order.expires_at) - Date.now();
       if (remainingMs <= 0) {
-        return jsonResponse({ status: 'expired', code: 'ORDER_EXPIRED', error: 'Waktu pembayaran 15 menit sudah habis.', isSandbox });
+        return jsonResponse(
+          { status: 'expired', code: 'ORDER_EXPIRED', error: 'Waktu pembayaran 15 menit sudah habis.', isSandbox },
+          200,
+          corsHeaders,
+        );
       }
-      return jsonResponse({ status: 'pending', orderId: order.id, amount: order.amount_due_now, expiresAt: order.expires_at, isSandbox });
+      return jsonResponse(
+        { status: 'pending', orderId: order.id, amount: order.amount_due_now, expiresAt: order.expires_at, isSandbox },
+        200,
+        corsHeaders,
+      );
     }
+
+    // Throttle rapid manual status-check clicks to protect Midtrans API quota.
+    if (existingPayment.status === 'pending' && existingPayment.updated_at) {
+      const elapsedMs = Date.now() - Date.parse(existingPayment.updated_at);
+      if (Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < SYNC_COOLDOWN_MS) {
+        return jsonResponse(
+          {
+            status: 'pending',
+            orderId: order.id,
+            provider: existingPayment.provider,
+            reference: existingPayment.reference,
+            gatewayOrderId,
+            qrUrl: existingPayment.qr_url,
+            qrString: existingPayment.qr_string,
+            acquirer: existingPayment.acquirer ?? 'gopay',
+            amount: existingPayment.amount,
+            expiresAt: existingPayment.expires_at ?? order.expires_at,
+            isSandbox,
+          },
+          200,
+          corsHeaders,
+        );
+      }
+    }
+
     return await syncFromMidtrans(gatewayOrderId);
   }
 
@@ -262,19 +424,18 @@ Deno.serve(async (req: Request) => {
   const remainingSeconds = Math.floor((orderExpiresMs - nowMs) / 1000);
 
   if (remainingSeconds <= 0) {
-    // Check once if user actually already paid right before timeout
     if (existingPayment?.gateway_order_id) {
       return await syncFromMidtrans(existingPayment.gateway_order_id);
     }
     return jsonResponse(
       { code: 'ORDER_EXPIRED', status: 'expired', error: 'Waktu pembayaran 15 menit sudah habis. Stok telah dilepas kembali.', isSandbox },
       409,
+      corsHeaders,
     );
   }
 
-  // Reuse cached pending QRIS so page refreshes never duplicate Midtrans charges
   if (existingPayment?.status === 'succeeded') {
-    return jsonResponse({ status: 'paid', orderId: order.id, isSandbox });
+    return jsonResponse({ status: 'paid', orderId: order.id, isSandbox }, 200, corsHeaders);
   }
 
   if (
@@ -284,19 +445,23 @@ Deno.serve(async (req: Request) => {
     (existingPayment.qr_url || existingPayment.qr_string) &&
     (!existingPayment.expires_at || Date.parse(existingPayment.expires_at) > nowMs + 5000)
   ) {
-    return jsonResponse({
-      status: 'pending',
-      orderId: order.id,
-      provider: existingPayment.provider,
-      reference: existingPayment.reference,
-      gatewayOrderId: existingPayment.gateway_order_id ?? order.order_number,
-      qrUrl: existingPayment.qr_url,
-      qrString: existingPayment.qr_string,
-      acquirer: existingPayment.acquirer ?? 'gopay',
-      amount: existingPayment.amount,
-      expiresAt: existingPayment.expires_at ?? order.expires_at,
-      isSandbox,
-    });
+    return jsonResponse(
+      {
+        status: 'pending',
+        orderId: order.id,
+        provider: existingPayment.provider,
+        reference: existingPayment.reference,
+        gatewayOrderId: existingPayment.gateway_order_id ?? order.order_number,
+        qrUrl: existingPayment.qr_url,
+        qrString: existingPayment.qr_string,
+        acquirer: existingPayment.acquirer ?? 'gopay',
+        amount: existingPayment.amount,
+        expiresAt: existingPayment.expires_at ?? order.expires_at,
+        isSandbox,
+      },
+      200,
+      corsHeaders,
+    );
   }
 
   const expiryMinutes = Math.max(1, Math.min(15, Math.ceil(remainingSeconds / 60)));
@@ -349,14 +514,14 @@ Deno.serve(async (req: Request) => {
   } catch (err) {
     console.error('Midtrans charge network error:', err);
     return jsonResponse(
-      { code: 'GATEWAY_UNREACHABLE', error: 'Tidak dapat menghubungi Midtrans. Coba lagi beberapa saat.' },
+      { code: 'GATEWAY_UNREACHABLE', error: 'Tidak dapat menghubungi layanan pembayaran. Coba lagi beberapa saat.' },
       502,
+      corsHeaders,
     );
   }
 
   const chargeData = (await chargeRes.json().catch(() => ({}))) as MidtransChargeResponse;
 
-  // Handle duplicate order_id race (e.g., two tabs opened /pay simultaneously)
   if (chargeData.status_code === '406') {
     await new Promise((r) => setTimeout(r, 300));
     const { data: raced } = await supabaseAdmin
@@ -366,22 +531,26 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (raced?.status === 'succeeded') {
-      return jsonResponse({ status: 'paid', orderId: order.id, isSandbox });
+      return jsonResponse({ status: 'paid', orderId: order.id, isSandbox }, 200, corsHeaders);
     }
     if (raced && (raced.qr_url || raced.qr_string)) {
-      return jsonResponse({
-        status: 'pending',
-        orderId: order.id,
-        provider: raced.provider,
-        reference: raced.reference,
-        gatewayOrderId: raced.gateway_order_id ?? gatewayOrderId,
-        qrUrl: raced.qr_url,
-        qrString: raced.qr_string,
-        acquirer: raced.acquirer ?? 'gopay',
-        amount: raced.amount,
-        expiresAt: raced.expires_at ?? order.expires_at,
-        isSandbox,
-      });
+      return jsonResponse(
+        {
+          status: 'pending',
+          orderId: order.id,
+          provider: raced.provider,
+          reference: raced.reference,
+          gatewayOrderId: raced.gateway_order_id ?? gatewayOrderId,
+          qrUrl: raced.qr_url,
+          qrString: raced.qr_string,
+          acquirer: raced.acquirer ?? 'gopay',
+          amount: raced.amount,
+          expiresAt: raced.expires_at ?? order.expires_at,
+          isSandbox,
+        },
+        200,
+        corsHeaders,
+      );
     }
     return await syncFromMidtrans(gatewayOrderId);
   }
@@ -396,16 +565,13 @@ Deno.serve(async (req: Request) => {
       statusMessage: chargeData.status_message,
       validation: chargeData.validation_messages,
     });
-    const detail = chargeData.status_message
-      ? ` (${chargeData.status_message})`
-      : '';
     return jsonResponse(
       {
         code: 'GATEWAY_ERROR',
-        midtransStatusCode: chargeData.status_code ?? String(chargeRes.status),
-        error: `Gagal membuat kode QRIS di Midtrans${detail}.`,
+        error: 'Gagal membuat kode QRIS saat ini. Silakan coba muat ulang beberapa saat lagi.',
       },
       502,
+      corsHeaders,
     );
   }
 
@@ -439,17 +605,21 @@ Deno.serve(async (req: Request) => {
     console.error('Failed saving pending QRIS payment:', upsertErr.message);
   }
 
-  return jsonResponse({
-    status: 'pending',
-    orderId: order.id,
-    provider: providerName,
-    reference: chargeData.transaction_id,
-    gatewayOrderId,
-    qrUrl,
-    qrString,
-    acquirer: chargeData.acquirer ?? 'gopay',
-    amount: order.amount_due_now,
-    expiresAt: effectiveExpiresAt,
-    isSandbox,
-  });
+  return jsonResponse(
+    {
+      status: 'pending',
+      orderId: order.id,
+      provider: providerName,
+      reference: chargeData.transaction_id,
+      gatewayOrderId,
+      qrUrl,
+      qrString,
+      acquirer: chargeData.acquirer ?? 'gopay',
+      amount: order.amount_due_now,
+      expiresAt: effectiveExpiresAt,
+      isSandbox,
+    },
+    200,
+    corsHeaders,
+  );
 });

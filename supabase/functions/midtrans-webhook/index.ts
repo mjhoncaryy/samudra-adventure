@@ -1,10 +1,16 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
 
+const MAX_WEBHOOK_BODY_BYTES = 16384;
+
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    },
   });
 }
 
@@ -55,6 +61,11 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
+  const contentLength = Number(req.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BODY_BYTES) {
+    return jsonResponse({ error: 'Payload too large' }, 413);
+  }
+
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const signatureSecretKey = (Deno.env.get('MIDTRANS_SIGNATURE_KEY') ?? '').trim();
@@ -62,20 +73,23 @@ Deno.serve(async (req: Request) => {
   const isProduction = (Deno.env.get('MIDTRANS_IS_PRODUCTION') ?? 'false').trim().toLowerCase() === 'true';
 
   if (!supabaseUrl || !serviceRoleKey) {
-    return jsonResponse({ error: 'Missing Supabase server configuration' }, 500);
+    return jsonResponse({ error: 'Missing server configuration' }, 500);
   }
 
-  // Midtrans multiple server keys accounts sign webhooks with Signature Secret Key;
-  // legacy accounts without Signature Secret Key fall back to Server Key.
+  // Strict single-key verification: use MIDTRANS_SIGNATURE_KEY when configured (no dual-key fallback).
   const verifyKey = signatureSecretKey || serverKey;
   if (!verifyKey) {
     console.error('Neither MIDTRANS_SIGNATURE_KEY nor MIDTRANS_SERVER_KEY is configured.');
-    return jsonResponse({ error: 'Missing Midtrans signature key configuration' }, 500);
+    return jsonResponse({ error: 'Missing webhook signature key configuration' }, 500);
   }
 
   let payload: MidtransNotification;
   try {
-    payload = await req.json();
+    const raw = await req.text();
+    if (raw.length > MAX_WEBHOOK_BODY_BYTES) {
+      return jsonResponse({ error: 'Payload too large' }, 413);
+    }
+    payload = JSON.parse(raw);
   } catch {
     return jsonResponse({ error: 'Invalid JSON payload' }, 400);
   }
@@ -92,13 +106,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const expectedSig = await sha512Hex(`${orderIdStr}${statusCode}${grossAmount}${verifyKey}`);
-  let sigValid = constantTimeEqualHex(expectedSig, incomingSig);
-
-  // If both keys are present during account migration, accept fallback match against serverKey only if non-empty.
-  if (!sigValid && signatureSecretKey && serverKey && signatureSecretKey !== serverKey) {
-    const fallbackSig = await sha512Hex(`${orderIdStr}${statusCode}${grossAmount}${serverKey}`);
-    sigValid = constantTimeEqualHex(fallbackSig, incomingSig);
-  }
+  const sigValid = constantTimeEqualHex(expectedSig, incomingSig);
 
   if (!sigValid) {
     console.warn('Invalid Midtrans webhook signature for order_id:', orderIdStr);
